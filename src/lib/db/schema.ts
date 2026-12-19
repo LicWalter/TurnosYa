@@ -2,10 +2,14 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  foreignKey,
   index,
   integer,
+  jsonb,
   pgTable,
+  primaryKey,
   text,
+  time,
   timestamp,
   unique,
   uniqueIndex,
@@ -13,9 +17,31 @@ import {
 } from "drizzle-orm/pg-core";
 
 /**
- * Tablas base de la Fase 2. El propietario de las tablas es el rol de migración
- * (`postgres`); los roles de la app nunca las poseen.
+ * Tablas base de la Fase 2 y modelo de dominio de la Fase 3.
+ *
+ * El propietario de las tablas es el rol de migración (`postgres`); los roles
+ * de la app nunca las poseen. Toda tabla de negocio lleva `business_id` y las
+ * referencias entre tablas de negocio usan claves foráneas compuestas con
+ * `business_id` para impedir vínculos cruzados entre negocios.
+ *
+ * Las restricciones que Drizzle no puede expresar (exclusión por rango,
+ * políticas RLS, privilegios y triggers de funciones auxiliares) viven en
+ * migraciones SQL personalizadas posteriores.
  */
+
+function marcasDeTiempo() {
+  return {
+    creadoEn: timestamp("creado_en", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+    actualizadoEn: timestamp("actualizado_en", {
+      withTimezone: true,
+      mode: "date",
+    })
+      .notNull()
+      .defaultNow(),
+  };
+}
 
 export const businesses = pgTable(
   "businesses",
@@ -31,15 +57,7 @@ export const businesses = pgTable(
     minAdvanceMin: integer("min_advance_min").notNull().default(30),
     maxAdvanceDays: integer("max_advance_days").notNull().default(60),
     whatsappHabilitado: boolean("whatsapp_habilitado").notNull().default(false),
-    creadoEn: timestamp("creado_en", { withTimezone: true, mode: "date" })
-      .notNull()
-      .defaultNow(),
-    actualizadoEn: timestamp("actualizado_en", {
-      withTimezone: true,
-      mode: "date",
-    })
-      .notNull()
-      .defaultNow(),
+    ...marcasDeTiempo(),
   },
   (t) => [
     unique("businesses_slug_unique").on(t.slug),
@@ -48,6 +66,9 @@ export const businesses = pgTable(
       sql`${t.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`,
     ),
     check("businesses_moneda_formato_check", sql`${t.moneda} ~ '^[A-Z]{3}$'`),
+    check("businesses_slot_interval_min_check", sql`${t.slotIntervalMin} > 0`),
+    check("businesses_min_advance_min_check", sql`${t.minAdvanceMin} >= 0`),
+    check("businesses_max_advance_days_check", sql`${t.maxAdvanceDays} > 0`),
   ],
 );
 
@@ -67,15 +88,7 @@ export const members = pgTable(
     esAtendible: boolean("es_atendible").notNull().default(true),
     activo: boolean("activo").notNull().default(true),
     estadoInvitacion: text("estado_invitacion").notNull().default("pendiente"),
-    creadoEn: timestamp("creado_en", { withTimezone: true, mode: "date" })
-      .notNull()
-      .defaultNow(),
-    actualizadoEn: timestamp("actualizado_en", {
-      withTimezone: true,
-      mode: "date",
-    })
-      .notNull()
-      .defaultNow(),
+    ...marcasDeTiempo(),
   },
   (t) => [
     check("members_rol_check", sql`${t.rol} IN ('owner', 'staff')`),
@@ -102,15 +115,7 @@ export const subscriptions = pgTable(
       mode: "date",
     }),
     idPasarela: text("id_pasarela"),
-    creadoEn: timestamp("creado_en", { withTimezone: true, mode: "date" })
-      .notNull()
-      .defaultNow(),
-    actualizadoEn: timestamp("actualizado_en", {
-      withTimezone: true,
-      mode: "date",
-    })
-      .notNull()
-      .defaultNow(),
+    ...marcasDeTiempo(),
   },
   (t) => [
     unique("subscriptions_business_id_unique").on(t.businessId),
@@ -125,9 +130,372 @@ export const subscriptions = pgTable(
   ],
 );
 
+export const services = pgTable(
+  "services",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    nombre: text("nombre").notNull(),
+    duracionMin: integer("duracion_min").notNull(),
+    precioCentavos: integer("precio_centavos").notNull(),
+    activo: boolean("activo").notNull().default(true),
+    ...marcasDeTiempo(),
+  },
+  (t) => [
+    unique("services_id_business_id_unique").on(t.id, t.businessId),
+    check("services_nombre_check", sql`char_length(btrim(${t.nombre})) > 0`),
+    check("services_duracion_min_check", sql`${t.duracionMin} > 0`),
+    check("services_precio_centavos_check", sql`${t.precioCentavos} >= 0`),
+    index("services_business_id_idx").on(t.businessId),
+  ],
+);
+
+export const memberServices = pgTable(
+  "member_services",
+  {
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    memberId: uuid("member_id").notNull(),
+    serviceId: uuid("service_id").notNull(),
+    creadoEn: timestamp("creado_en", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({
+      name: "member_services_pk",
+      columns: [t.memberId, t.serviceId],
+    }),
+    foreignKey({
+      name: "member_services_member_fk",
+      columns: [t.memberId, t.businessId],
+      foreignColumns: [members.id, members.businessId],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "member_services_service_fk",
+      columns: [t.serviceId, t.businessId],
+      foreignColumns: [services.id, services.businessId],
+    }).onDelete("cascade"),
+    index("member_services_business_id_idx").on(t.businessId),
+    index("member_services_service_id_idx").on(t.serviceId),
+  ],
+);
+
+export const workingHours = pgTable(
+  "working_hours",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    memberId: uuid("member_id").notNull(),
+    diaSemana: integer("dia_semana").notNull(),
+    horaInicio: time("hora_inicio").notNull(),
+    horaFin: time("hora_fin").notNull(),
+    ...marcasDeTiempo(),
+  },
+  (t) => [
+    check(
+      "working_hours_dia_semana_check",
+      sql`${t.diaSemana} BETWEEN 0 AND 6`,
+    ),
+    check(
+      "working_hours_rango_horas_check",
+      sql`${t.horaInicio} < ${t.horaFin}`,
+    ),
+    foreignKey({
+      name: "working_hours_member_fk",
+      columns: [t.memberId, t.businessId],
+      foreignColumns: [members.id, members.businessId],
+    }).onDelete("cascade"),
+    index("working_hours_business_id_idx").on(t.businessId),
+    index("working_hours_member_id_dia_semana_idx").on(t.memberId, t.diaSemana),
+  ],
+);
+
+export const timeOff = pgTable(
+  "time_off",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    memberId: uuid("member_id").notNull(),
+    inicio: timestamp("inicio", { withTimezone: true, mode: "date" }).notNull(),
+    fin: timestamp("fin", { withTimezone: true, mode: "date" }).notNull(),
+    motivo: text("motivo"),
+    ...marcasDeTiempo(),
+  },
+  (t) => [
+    check("time_off_rango_check", sql`${t.inicio} < ${t.fin}`),
+    foreignKey({
+      name: "time_off_member_fk",
+      columns: [t.memberId, t.businessId],
+      foreignColumns: [members.id, members.businessId],
+    }).onDelete("cascade"),
+    index("time_off_business_id_idx").on(t.businessId),
+    index("time_off_member_id_inicio_idx").on(t.memberId, t.inicio),
+  ],
+);
+
+export const customers = pgTable(
+  "customers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    nombre: text("nombre").notNull(),
+    telefono: text("telefono").notNull(),
+    correo: text("correo"),
+    notas: text("notas"),
+    autorizaDatos: boolean("autoriza_datos").notNull().default(false),
+    autorizaWhatsapp: boolean("autoriza_whatsapp").notNull().default(false),
+    ...marcasDeTiempo(),
+  },
+  (t) => [
+    unique("customers_id_business_id_unique").on(t.id, t.businessId),
+    unique("customers_business_id_telefono_unique").on(
+      t.businessId,
+      t.telefono,
+    ),
+    check("customers_nombre_check", sql`char_length(btrim(${t.nombre})) > 0`),
+    check(
+      "customers_telefono_e164_co_check",
+      sql`${t.telefono} ~ '^\\+57[0-9]{10}$'`,
+    ),
+    index("customers_business_id_idx").on(t.businessId),
+  ],
+);
+
+export const appointments = pgTable(
+  "appointments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    customerId: uuid("customer_id").notNull(),
+    memberId: uuid("member_id").notNull(),
+    serviceId: uuid("service_id").notNull(),
+    // Snapshot del servicio al reservar: no cambia si luego se edita el
+    // servicio. El precio final solo se registra al atender.
+    servicioNombre: text("servicio_nombre").notNull(),
+    duracionMin: integer("duracion_min").notNull(),
+    precioCentavos: integer("precio_centavos").notNull(),
+    precioFinalCentavos: integer("precio_final_centavos"),
+    inicio: timestamp("inicio", { withTimezone: true, mode: "date" }).notNull(),
+    fin: timestamp("fin", { withTimezone: true, mode: "date" }).notNull(),
+    estado: text("estado").notNull().default("confirmada"),
+    origen: text("origen").notNull().default("publico"),
+    idempotencyKey: text("idempotency_key"),
+    ...marcasDeTiempo(),
+  },
+  (t) => [
+    unique("appointments_id_business_id_unique").on(t.id, t.businessId),
+    unique("appointments_business_id_idempotency_key_unique").on(
+      t.businessId,
+      t.idempotencyKey,
+    ),
+    check(
+      "appointments_servicio_nombre_check",
+      sql`char_length(btrim(${t.servicioNombre})) > 0`,
+    ),
+    check("appointments_duracion_min_check", sql`${t.duracionMin} > 0`),
+    check("appointments_precio_centavos_check", sql`${t.precioCentavos} >= 0`),
+    check(
+      "appointments_precio_final_centavos_check",
+      sql`${t.precioFinalCentavos} IS NULL OR ${t.precioFinalCentavos} >= 0`,
+    ),
+    check("appointments_rango_check", sql`${t.inicio} < ${t.fin}`),
+    check(
+      "appointments_estado_check",
+      sql`${t.estado} IN ('confirmada', 'cancelada', 'atendida', 'no_asistio')`,
+    ),
+    check(
+      "appointments_origen_check",
+      sql`${t.origen} IN ('publico', 'panel')`,
+    ),
+    foreignKey({
+      name: "appointments_customer_fk",
+      columns: [t.customerId, t.businessId],
+      foreignColumns: [customers.id, customers.businessId],
+    }),
+    foreignKey({
+      name: "appointments_member_fk",
+      columns: [t.memberId, t.businessId],
+      foreignColumns: [members.id, members.businessId],
+    }),
+    foreignKey({
+      name: "appointments_service_fk",
+      columns: [t.serviceId, t.businessId],
+      foreignColumns: [services.id, services.businessId],
+    }),
+    index("appointments_member_id_inicio_idx").on(t.memberId, t.inicio),
+    index("appointments_business_id_inicio_idx").on(t.businessId, t.inicio),
+    index("appointments_customer_id_idx").on(t.customerId),
+    index("appointments_service_id_idx").on(t.serviceId),
+  ],
+);
+
+export const reminders = pgTable(
+  "reminders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    appointmentId: uuid("appointment_id").notNull(),
+    canal: text("canal").notNull(),
+    tipo: text("tipo").notNull(),
+    programadoPara: timestamp("programado_para", {
+      withTimezone: true,
+      mode: "date",
+    }).notNull(),
+    estado: text("estado").notNull().default("programado"),
+    intentos: integer("intentos").notNull().default(0),
+    proximoIntento: timestamp("proximo_intento", {
+      withTimezone: true,
+      mode: "date",
+    }),
+    enviadoEn: timestamp("enviado_en", { withTimezone: true, mode: "date" }),
+    ultimoError: text("ultimo_error"),
+    ...marcasDeTiempo(),
+  },
+  (t) => [
+    unique("reminders_appointment_tipo_canal_unique").on(
+      t.appointmentId,
+      t.tipo,
+      t.canal,
+    ),
+    check("reminders_canal_check", sql`${t.canal} IN ('whatsapp', 'correo')`),
+    check(
+      "reminders_tipo_check",
+      sql`${t.tipo} IN ('confirmacion', '24h', '2h')`,
+    ),
+    check(
+      "reminders_estado_check",
+      sql`${t.estado} IN ('programado', 'procesando', 'enviado', 'fallido', 'omitido', 'cancelado')`,
+    ),
+    check("reminders_intentos_check", sql`${t.intentos} >= 0`),
+    foreignKey({
+      name: "reminders_appointment_fk",
+      columns: [t.appointmentId, t.businessId],
+      foreignColumns: [appointments.id, appointments.businessId],
+    }).onDelete("cascade"),
+    index("reminders_business_id_idx").on(t.businessId),
+    index("reminders_estado_programado_para_idx").on(
+      t.estado,
+      t.programadoPara,
+    ),
+  ],
+);
+
+export const appointmentTokens = pgTable(
+  "appointment_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    appointmentId: uuid("appointment_id").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    proposito: text("proposito").notNull(),
+    expiraEn: timestamp("expira_en", {
+      withTimezone: true,
+      mode: "date",
+    }).notNull(),
+    revocadoEn: timestamp("revocado_en", { withTimezone: true, mode: "date" }),
+    creadoEn: timestamp("creado_en", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    unique("appointment_tokens_token_hash_unique").on(t.tokenHash),
+    check(
+      "appointment_tokens_token_hash_check",
+      sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`,
+    ),
+    check(
+      "appointment_tokens_proposito_check",
+      sql`${t.proposito} IN ('confirmacion', 'gestion', 'calendario')`,
+    ),
+    foreignKey({
+      name: "appointment_tokens_appointment_fk",
+      columns: [t.appointmentId, t.businessId],
+      foreignColumns: [appointments.id, appointments.businessId],
+    }).onDelete("cascade"),
+    index("appointment_tokens_business_id_idx").on(t.businessId),
+    index("appointment_tokens_appointment_id_idx").on(t.appointmentId),
+  ],
+);
+
+/**
+ * Tabla global (única excepción sin `business_id`) para idempotencia de
+ * webhooks. No se expone a los roles de la app; el procesamiento de webhooks
+ * usará funciones privilegiadas en su fase.
+ */
+export const webhookEvents = pgTable(
+  "webhook_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    proveedor: text("proveedor").notNull(),
+    eventoId: text("event_id").notNull(),
+    tipo: text("tipo"),
+    payload: jsonb("payload")
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    recibidoEn: timestamp("recibido_en", {
+      withTimezone: true,
+      mode: "date",
+    })
+      .notNull()
+      .defaultNow(),
+    procesadoEn: timestamp("procesado_en", {
+      withTimezone: true,
+      mode: "date",
+    }),
+  },
+  (t) => [
+    unique("webhook_events_proveedor_evento_id_unique").on(
+      t.proveedor,
+      t.eventoId,
+    ),
+    check(
+      "webhook_events_proveedor_check",
+      sql`char_length(btrim(${t.proveedor})) > 0`,
+    ),
+    check(
+      "webhook_events_evento_id_check",
+      sql`char_length(btrim(${t.eventoId})) > 0`,
+    ),
+  ],
+);
+
 export type Negocio = typeof businesses.$inferSelect;
 export type NuevoNegocio = typeof businesses.$inferInsert;
 export type Miembro = typeof members.$inferSelect;
 export type NuevoMiembro = typeof members.$inferInsert;
 export type Suscripcion = typeof subscriptions.$inferSelect;
 export type NuevaSuscripcion = typeof subscriptions.$inferInsert;
+export type Servicio = typeof services.$inferSelect;
+export type NuevoServicio = typeof services.$inferInsert;
+export type AsignacionServicio = typeof memberServices.$inferSelect;
+export type NuevaAsignacionServicio = typeof memberServices.$inferInsert;
+export type HorarioAtencion = typeof workingHours.$inferSelect;
+export type NuevoHorarioAtencion = typeof workingHours.$inferInsert;
+export type Bloqueo = typeof timeOff.$inferSelect;
+export type NuevoBloqueo = typeof timeOff.$inferInsert;
+export type Cliente = typeof customers.$inferSelect;
+export type NuevoCliente = typeof customers.$inferInsert;
+export type Cita = typeof appointments.$inferSelect;
+export type NuevaCita = typeof appointments.$inferInsert;
+export type Recordatorio = typeof reminders.$inferSelect;
+export type NuevoRecordatorio = typeof reminders.$inferInsert;
+export type TokenCita = typeof appointmentTokens.$inferSelect;
+export type NuevoTokenCita = typeof appointmentTokens.$inferInsert;
+export type EventoWebhook = typeof webhookEvents.$inferSelect;
+export type NuevoEventoWebhook = typeof webhookEvents.$inferInsert;
