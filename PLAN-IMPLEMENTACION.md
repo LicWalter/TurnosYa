@@ -97,9 +97,9 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 - [x] Se configuró en este proyecto de Codex el MCP limitado a desarrollo y solo lectura, con el conector de cuenta deshabilitado en la configuración local.
 - [x] Tras la Fase 1 se guardaron únicamente las dos variables públicas en `.env.local`. Git ignora el archivo y `.env.example` conserva todos los valores vacíos.
 - [ ] Verificar el acceso efectivo en una nueva sesión tras autorizar el MCP restringido.
-- [ ] Configurar en privado los secretos del servidor y la conexión de migración. Preparar la contraseña de `app_runtime` en un gestor y completar la conexión de runtime cuando exista el rol.
+- [x] Configurar en privado los secretos del servidor y la conexión de migración. Preparar la contraseña de `app_runtime` en un gestor y completar la conexión de runtime cuando exista el rol. (En Fase 2 quedaron configuradas `MIGRATION_DATABASE_URL` y `DATABASE_URL` en `.env.local`; el resto de secretos se configura en sus fases.)
 - [ ] Configurar la redirección de Auth para `/auth/callback` y Google OAuth si se utiliza. Quedan por decidir la base de pruebas separada y la configuración posterior de Vercel.
-- [ ] En Fase 2, conciliar el historial de la migración remota con `supabase/migrations/` antes de aplicar cambios. Probar con el pooler que el rol restringido respeta RLS y que el rol y los claims no se filtran entre transacciones.
+- [x] En Fase 2, conciliar el historial de la migración remota con `supabase/migrations/` antes de aplicar cambios. Probar con el pooler que el rol restringido respeta RLS y que el rol y los claims no se filtran entre transacciones. (La migración remota de extensiones quedó reflejada en `0000_extensiones_turnoya.sql` con `IF NOT EXISTS`; se aplicó y reprobó desde cero con el pooler.)
 
 ### Fase 1 — Scaffold, calidad y estructura base
 
@@ -118,10 +118,21 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 ### Fase 2 — Base de datos, RLS estricta y tenancy
 
 - **Objetivo:** pipeline de migraciones y acceso a datos con aislamiento demostrado por la base de datos.
-- **Archivos a crear/modificar:** `drizzle.config.ts`, `src/lib/db/schema.ts`, `src/lib/db/index.ts`, `src/lib/db/tenant.ts` (helpers de transacción con rol y claims), migraciones iniciales en `supabase/migrations/` (tablas `businesses`, `members`, `subscriptions`, extensiones, roles/grants, funciones auxiliares y políticas RLS), `tests/integration/tenant.test.ts`, `vitest.integration.config.ts` si hace falta, `.env.example`.
+- **Archivos a crear/modificar:** `drizzle.config.ts`, `src/lib/db/schema.ts`, `src/lib/db/index.ts`, `src/lib/db/tenant.ts` (helpers de transacción con rol y claims), migraciones iniciales en `supabase/migrations/` (tablas `businesses`, `members`, `subscriptions`, extensiones, roles/grants, funciones auxiliares y políticas RLS), `tests/integration/tenant.test.ts`, `vitest.integration.config.mts`, `.env.example`, `docs/FASE-2-DISEÑO.md`.
 - **Dependencias a instalar:** `drizzle-orm`, `postgres` y `drizzle-kit` (desarrollo).
 - **Cómo verificar:** aplicar migraciones desde una base vacía; `npm run test:db` demuestra que el usuario A no puede leer ni modificar el negocio/miembros de B, que `anon` no lee tablas directamente, que el rol de runtime no tiene `BYPASSRLS` y que `SET LOCAL ROLE` + claims funciona con la conexión usada. Prueba de que las migraciones se pueden reaplicar desde cero.
 - **Qué queda fuera:** tablas de dominio, Auth UI, funciones públicas de reserva y cualquier pantalla.
+
+#### Verificación de la Fase 2 · 19 de diciembre de 2026
+
+- [x] Dependencias fijadas: `drizzle-orm@0.45.4`, `postgres@4.3.0` y `drizzle-kit@0.31.11` (desarrollo).
+- [x] `drizzle.config.ts` usa `supabase/migrations/` como única salida y carga `.env.local` con `process.loadEnvFile` sin sobrescribir variables del entorno.
+- [x] Migraciones `0000_extensiones_turnoya` a `0004_rls_politicas`: extensiones, tablas `businesses`/`members`/`subscriptions`, rol `app_runtime` (`LOGIN NOINHERIT NOBYPASSRLS`), privilegios mínimos para `authenticated`, revocaciones para `anon`/`PUBLIC`/`app_runtime`, privilegios por defecto neutralizados, esquema `private` con helpers `SECURITY DEFINER`, triggers y 6 políticas RLS.
+- [x] `app_runtime` se conecta por el transaction pooler (puerto 6543) con `prepare: false`, `max: 1` y `ssl: require`; `conUsuario`/`conAnonimo` fijan claims parametrizados y `SET LOCAL ROLE` dentro de `sql.begin()`. Con `postgres@4.3.0`, la transacción no expone `options` y Drizzle lo requiere; el helper adjunta `sql.options` antes de construir la sesión Drizzle (documentado en `src/lib/db/tenant.ts`).
+- [x] `npm run test:db` pasa 15/15 pruebas: A no lee ni modifica B, los `INSERT`/`UPDATE` cruzados fallan por `WITH CHECK` (`42501`), `staff` solo ve su fila activa y no escribe, `anon` no tiene privilegios, `app_runtime` no tiene privilegios directos ni `BYPASSRLS`, y dos transacciones seguidas no heredan claims ni rol.
+- [x] Prueba desde cero ejecutada con autorización expresa: `DROP SCHEMA public CASCADE; CREATE SCHEMA public; DROP SCHEMA private CASCADE; DROP SCHEMA drizzle CASCADE;`, luego `npm run db:migrate` (5/5) y `npm run test:db` (15/15). No se tocaron `auth`, `storage`, `extensions` ni el rol `app_runtime`; las extensiones ya existentes se omitieron con `IF NOT EXISTS`.
+- [x] Cierre: `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build`, `npm run format:check` y `npm run test:db` en verde. Sin secretos en Git; `.env.local` permanece ignorado y `.env.example` solo contiene nombres y comentarios.
+- [ ] Fase 3 y posteriores no iniciadas; requieren confirmación expresa.
 
 ### Fase 3 — Modelo de dominio, restricciones e índices
 
@@ -304,4 +315,4 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 2. Librería Web Push y claves VAPID: antes de Fase 17.
 3. Paquetes exactos de Serwist compatibles con la versión de Next.js instalada: antes de Fase 16.
 4. SDK o HTTP directo para Resend: antes de Fase 13 (propuesta: HTTP directo).
-5. Decidir antes de Fase 2 si se usará una base de pruebas separada de `turnoya-dev`.
+5. Base de pruebas separada: en Fase 2 la prueba desde cero se ejecutó con autorización expresa sobre `turnoya-dev` reiniciando solo `public`, `private` y `drizzle`. Antes de CI/E2E se decidirá si se crea un proyecto o base de staging/pruebas separada.
