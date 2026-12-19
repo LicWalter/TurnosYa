@@ -1,0 +1,41 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797707598524,
+      "tag": "0000_extensiones_turnoya",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797707608885,
+      "tag": "0001_tablas_base",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797707647774,
+      "tag": "0002_roles_y_privilegios",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797707653667,
+      "tag": "0003_auxiliares_y_restricciones",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797707659442,
+      "tag": "0004_rls_politicas",
+      "breakpoints": true
+    }
+  ]
+}
