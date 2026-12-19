@@ -1,14 +1,17 @@
 import { Suspense } from "react";
 import { CargandoSeccion } from "@/components/layout/EstadosCarga";
-import { PlaceholderSeccion } from "@/components/layout/PlaceholderSeccion";
 import { requerirContextoNegocio } from "@/features/negocio/queries";
+import { listarServicios } from "@/features/servicios/queries";
+import { GestionServicios } from "@/features/servicios/components/GestionServicios";
 
 async function ContenidoServicios() {
-  await requerirContextoNegocio();
+  const { contexto } = await requerirContextoNegocio();
+  const servicios = await listarServicios();
+
   return (
-    <PlaceholderSeccion
-      titulo="Servicios"
-      descripcion="Aquí crearás y editarás los servicios que ofreces, con duración y precio."
+    <GestionServicios
+      serviciosIniciales={servicios}
+      puedeEditar={contexto.rol === "owner"}
     />
   );
 }

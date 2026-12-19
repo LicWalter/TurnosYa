@@ -125,6 +125,38 @@ export async function limpiarDatosE2E(
 
   if (negociosIds.length > 0) {
     await sql`
+      delete from public.appointment_tokens
+       where business_id = any(${negociosIds}::uuid[])
+    `;
+    await sql`
+      delete from public.reminders
+       where business_id = any(${negociosIds}::uuid[])
+    `;
+    await sql`
+      delete from public.appointments
+       where business_id = any(${negociosIds}::uuid[])
+    `;
+    await sql`
+      delete from public.member_services
+       where business_id = any(${negociosIds}::uuid[])
+    `;
+    await sql`
+      delete from public.working_hours
+       where business_id = any(${negociosIds}::uuid[])
+    `;
+    await sql`
+      delete from public.time_off
+       where business_id = any(${negociosIds}::uuid[])
+    `;
+    await sql`
+      delete from public.customers
+       where business_id = any(${negociosIds}::uuid[])
+    `;
+    await sql`
+      delete from public.services
+       where business_id = any(${negociosIds}::uuid[])
+    `;
+    await sql`
       delete from public.subscriptions
        where business_id = any(${negociosIds}::uuid[])
     `;
