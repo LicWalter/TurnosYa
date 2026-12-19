@@ -1,0 +1,10 @@
+.next/
+node_modules/
+out/
+build/
+coverage/
+.codex/
+package-lock.json
+next-env.d.ts
+AGENTS.md
+PLAN-IMPLEMENTACION.md
