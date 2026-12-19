@@ -132,7 +132,7 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 - [x] `npm run test:db` pasa 15/15 pruebas: A no lee ni modifica B, los `INSERT`/`UPDATE` cruzados fallan por `WITH CHECK` (`42501`), `staff` solo ve su fila activa y no escribe, `anon` no tiene privilegios, `app_runtime` no tiene privilegios directos ni `BYPASSRLS`, y dos transacciones seguidas no heredan claims ni rol.
 - [x] Prueba desde cero ejecutada con autorización expresa: `DROP SCHEMA public CASCADE; CREATE SCHEMA public; DROP SCHEMA private CASCADE; DROP SCHEMA drizzle CASCADE;`, luego `npm run db:migrate` (5/5) y `npm run test:db` (15/15). No se tocaron `auth`, `storage`, `extensions` ni el rol `app_runtime`; las extensiones ya existentes se omitieron con `IF NOT EXISTS`.
 - [x] Cierre: `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build`, `npm run format:check` y `npm run test:db` en verde. Sin secretos en Git; `.env.local` permanece ignorado y `.env.example` solo contiene nombres y comentarios.
-- [ ] Fase 3 y posteriores no iniciadas; requieren confirmación expresa.
+- [ ] Al cerrar la Fase 2, la Fase 3 y posteriores no estaban iniciadas; la Fase 3 se ejecutó después con confirmación expresa.
 
 ### Fase 3 — Modelo de dominio, restricciones e índices
 
@@ -141,6 +141,17 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 - **Dependencias a instalar:** ninguna adicional.
 - **Cómo verificar:** `npm run db:migrate` y `npm run test:db`: dos citas del mismo profesional con rangos solapados fallan; citas adyacentes `[inicio, fin)` se permiten; distinto profesional o cita cancelada se permiten; no se puede referenciar un servicio/cliente/miembro de otro negocio; teléfono duplicado en el mismo negocio falla; cada tabla de negocio tiene RLS activa y probada; `EXPLAIN` de disponibilidad usa `appointments(member_id, inicio)`.
 - **Qué queda fuera:** lógica de disponibilidad, funciones RPC de reserva, UI.
+
+#### Verificación de la Fase 3 · 19 de diciembre de 2026
+
+- [x] `src/lib/db/schema.ts` ampliado a 12 tablas: 9 nuevas (`services`, `member_services`, `working_hours`, `time_off`, `customers`, `appointments`, `reminders`, `appointment_tokens` y la global `webhook_events`), con checks, unicidad, índices y FKs compuestas `(id, business_id)` que impiden referencias cruzadas entre negocios.
+- [x] `supabase/migrations/0005_dominio_negocio.sql` (generada por Drizzle Kit) crea las tablas, FKs compuestas, checks, índices (incluido `appointments_member_id_inicio_idx`) y tres checks nuevos en `businesses`.
+- [x] `supabase/migrations/0006_reglas_dominio.sql` (SQL personalizada) añade: exclusión `appointments_sin_solapamiento_excl` sobre `(member_id, tstzrange(inicio, fin, '[)')) WHERE estado <> 'cancelada'`; exclusión de tramos solapados en `working_hours` por profesional y día; helper `private.is_member_of_user(uuid)` `SECURITY DEFINER` con `search_path = ''` y `EXECUTE` solo para `authenticated`; triggers de `actualizado_en`; revocaciones totales a `PUBLIC`, `anon`, `authenticated` y `app_runtime`; privilegios mínimos para `authenticated`; RLS activa en las 9 tablas nuevas (sin políticas en `webhook_events`) y 26 políticas solo para `authenticated`.
+- [x] `src/config/reservas.ts` (Colombia: `America/Bogota`, `COP`, prefijo `+57`, paso 15 min, antelación mínima 30 min, máximo 60 días, buffer 0) y `src/config/planes.ts` (Gratis/Básico/Pro con los límites acordados; sin precios hasta la pasarela).
+- [x] Migraciones `0000`–`0004` no editadas. `0005` y `0006` se mostraron y aplicaron con `npm run db:migrate` tras aprobación explícita.
+- [x] `npm run test:db` pasa 41/41: 15 de `tenant.test.ts`, 14 de `constraints.test.ts` y 12 de `rls.test.ts`. Cubren: cita nace `confirmada` y `pendiente` se rechaza; snapshot inmutable; solapamientos del mismo profesional (`23P01`), adyacentes/otro profesional/cancelada permitidos y reprogramación por `UPDATE`; solapamientos de `working_hours`; FKs compuestas entre negocios (`23503`); teléfono duplicado en el mismo negocio (`23505`) y formato E.164; unicidad de recordatorios y tokens; idempotencia de webhooks; RLS activa e inventario exacto de políticas/privilegios; aislamiento de lectura y escritura owner/staff frente a otro negocio; `EXPLAIN` con volumen representativo usando `appointments_member_id_inicio_idx`.
+- [x] `npm run lint`, `npm run typecheck`, `npm run test` (4/4), `npm run build` y `npm run format:check` en verde. Diseño y decisiones en `docs/FASE-3-DISEÑO.md`; `AGENTS.md` registra el helper de staff.
+- [ ] Fase 4 y posteriores no iniciadas; requieren confirmación expresa.
 
 ### Fase 4 — Autenticación, onboarding y shell del panel
 

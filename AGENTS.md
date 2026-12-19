@@ -40,6 +40,7 @@ SaaS de turnos y recordatorios para negocios pequeños de servicios. Mercado ini
 - **Nada de lógica de negocio en componentes cliente.** Las páginas protegidas verifican sesión y permiso en servidor; el middleware/proxy solo refresca sesión y redirige lo básico.
 - **Multi-tenancy:** toda tabla de negocio tiene `business_id` (excepto `businesses`, que es la raíz) y RLS activa. No crear tablas de negocio sin `business_id`, políticas RLS y pruebas de aislamiento. `webhook_events` es global.
 - **RLS estricta:** las consultas de la app se ejecutan dentro de los helpers de `src/lib/db/tenant.ts` con el rol de runtime sin `BYPASSRLS` y los claims del usuario. Está prohibido usar el rol de migración, el rol `postgres` o `service_role` para consultas normales del panel o de la página pública.
+- **RLS de dominio (Fase 3):** el dueño gestiona su negocio; el `staff` solo ve y actualiza sus propias asignaciones, horarios, bloqueos y citas mediante `private.is_member_of_user(uuid)` (`SECURITY DEFINER`, `search_path = ''`, `EXECUTE` solo `authenticated`). Clientes, recordatorios y tokens quedan solo para el dueño. `webhook_events` es global, con RLS activa sin políticas ni privilegios para los roles de la app. Detalle en `docs/FASE-3-DISEÑO.md`.
 - **Helpers de runtime:** `conUsuario` y `conAnonimo` usan `sql.begin()`, `set_config` parametrizado y `SET LOCAL ROLE`; no los reemplaces por filtros de aplicación. Con `postgres@4.3.0`, `tx` no expone `options` y Drizzle lo necesita: `dbDeTransaccion` adjunta `sql.options` al cliente de la transacción. No retires ese ajuste sin actualizar `postgres` y volver a pasar `npm run test:db`.
 - `SUPABASE_SERVICE_ROLE_KEY` solo puede usarse en código de servidor para administración de Auth (invitaciones) o tareas expresamente justificadas; nunca en componentes cliente ni para saltarse RLS en CRUD.
 - Las tablas no se exponen a `anon`. Las lecturas y escrituras públicas (negocio público, disponibilidad, crear/cancelar/reprogramar cita) se hacen con funciones SQL `SECURITY DEFINER` con `search_path` fijado, permisos mínimos y `EXECUTE` otorgado solo al rol necesario.
@@ -127,3 +128,21 @@ Gestor de paquetes único: **npm** (no mezclar con pnpm/yarn). Los scripts se cr
 - No cachear datos privados en el service worker.
 - No instalar librerías no aprobadas ni fijar versiones inventadas.
 - No modificar el documento `.docx` ni reescribir migraciones ya aplicadas.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
