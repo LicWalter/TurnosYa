@@ -173,7 +173,7 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 - [x] `tests/integration/onboarding.test.ts`: `npm run test:db` pasa 52/52 en 4 archivos, incluidos 11 casos nuevos de alta atómica, aislamiento dueño A/B, rechazo de segundo negocio, rollback por slug duplicado, privilegios, entradas inválidas y prueba de concurrencia con dos conexiones de runtime.
 - [x] `playwright.config.ts`, `tests/e2e/soporte.ts` y `tests/e2e/autenticacion-onboarding.spec.ts`: `npm run test:e2e` pasa 2/2 a 360×800 (onboarding, recarga con sesión, navegación móvil sin scroll horizontal, cierre de sesión y bloqueo del panel; usuario sin negocio redirigido a onboarding). Los usuarios E2E se siembran por SQL en la base de desarrollo con `MIGRATION_DATABASE_URL` porque la confirmación de correo y el límite del SMTP integrado de Supabase impiden depender del registro con correo real; el envío real de confirmación queda pendiente de definir configuración para CI/staging.
 - [x] `npm run lint`, `npm run typecheck`, `npm run build`, `npm run format:check`, `npm run test`, `npm run test:db` y `npm run test:e2e` en verde. Diseño y decisiones en `docs/FASE-4-DISEÑO.md`.
-- [ ] Fase 5 y posteriores no iniciadas; requieren confirmación expresa.
+- [ ] Al cerrar la Fase 4, la Fase 5 y posteriores no estaban iniciadas; la Fase 5 se ejecutó después con confirmación expresa.
 
 ### Fase 5 — Servicios
 
@@ -182,6 +182,18 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 - **Dependencias a instalar:** componentes shadcn que falten (formulario, diálogo/hoja, interruptor, notificaciones). No instalar librerías nuevas de terceros.
 - **Cómo verificar:** unitarias de Zod (precio entero no negativo, duración válida); E2E crea, edita y desactiva un servicio a 360 px; un negocio B no lee ni modifica el servicio de A; servicio inactivo no aparece para reservar (se comprueba cuando exista la página pública).
 - **Qué queda fuera:** asignación de servicios a profesionales, horarios y disponibilidad.
+
+#### Verificación de la Fase 5 · 19 de diciembre de 2026
+
+- [x] Componente shadcn `switch` agregado en `src/components/ui/switch.tsx`; se reutilizaron `sheet`, `alert`, `card`, `button`, `input` y `label`. No se instalaron librerías nuevas de terceros ni `sonner`; el formulario sigue el patrón React Hook Form + Zod existente y los avisos usan `Alert` inline.
+- [x] `src/features/servicios/{schemas,precio,types,repositorio,queries,actions}.ts` y componentes `GestionServicios`/`ServicioFormulario`; `/servicios` reemplaza el placeholder con lista, creación, edición y activación/desactivación desde hoja inferior móvil. El `staff` ve el catálogo en solo lectura.
+- [x] Server Actions con Zod, `requerirContextoNegocio` y `conUsuario` (RLS activa y `business_id` derivado de la sesión); el dueño es el único que escribe y los servicios se desactivan sin borrarse. Precio en interfaz como entero COP convertido a `precio_centavos`. Errores tipados y `revalidatePath("/servicios")`.
+- [x] `tests/unit/servicios.test.ts`: `npm run test` pasa 23/23 en 5 archivos; incluye validaciones Zod de nombre, duración, precio, UUID y estado, conversión COP/centavos y formato.
+- [x] `tests/integration/servicios.test.ts`: `npm run test:db` pasa 56/56 en 5 archivos; 4 casos nuevos cubren CRUD del dueño, aislamiento B (lectura y escritura), `staff` solo lectura con inserción rechazada `42501` y `anon` sin acceso.
+- [x] `tests/e2e/servicios.spec.ts`: `npm run test:e2e` pasa 3/3 en 3 archivos; a 360×800 crea, valida, edita, desactiva, recarga con persistencia y verifica cero scroll horizontal. `tests/e2e/soporte.ts` limpia tablas dependientes antes de borrar negocios.
+- [x] `npm run lint`, `npm run typecheck`, `npm run test`, `npm run test:db`, `npm run test:e2e`, `npm run build` y `npm run format:check` en verde. Diseño y decisiones en `docs/FASE-5-DISEÑO.md`.
+- [ ] El filtro de servicios inactivos para reservar se comprobará cuando exista la página/funciones públicas (Fases 9/10); en el panel los inactivos siguen listados para poder reactivarlos.
+- [ ] Fase 6 y posteriores no iniciadas; requieren confirmación expresa.
 
 ### Fase 6 — Equipo, invitaciones y roles
 
