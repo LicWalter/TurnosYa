@@ -3,6 +3,10 @@ node_modules/
 out/
 build/
 coverage/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
 .codex/
 package-lock.json
 next-env.d.ts
