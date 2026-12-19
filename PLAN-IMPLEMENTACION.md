@@ -1,0 +1,307 @@
+# Plan de implementación: TurnoYa
+
+Documento derivado de **«Plan de desarrollo: TurnoYa» v1.0 (diciembre de 2026)** y del estado real de la carpeta del proyecto. Es un plan previo a la programación: no se instalaron dependencias ni se modificó código.
+
+## 1. Estado inicial antes de la Fase 0
+
+### Lo que ya existe
+
+- Un único archivo en la carpeta: `Plan de desarrollo TurnoYa, SaaS de turnos para negocios de servicios.docx`.
+- El documento define: visión, usuarios, flujos, stack, arquitectura, estructura de carpetas, modelo de datos, diseño mobile-first, animaciones, recordatorios, planes, seguridad, hoja de ruta, costos, comandos iniciales, riesgos y siguientes pasos.
+- Entorno local disponible: Node `v26.13.1`, npm `11.20.0`, pnpm `12.21.0` y git `2.54.0`.
+- **No existe** repositorio git, `package.json`, código, pruebas, configuración ni variables de entorno.
+
+### Lo que falta
+
+- Repositorio, scaffold de Next.js y configuración de calidad.
+- Proyecto de Supabase (desarrollo y producción), esquema Drizzle, migraciones, restricciones, RLS y pruebas de aislamiento.
+- Autenticación, onboarding del negocio, panel y todos los módulos de producto.
+- Motor de disponibilidad, página pública, creación transaccional de reservas, agenda en tiempo real, clientes, recordatorios, WhatsApp, cancelación/reprogramación, PWA, push, planes, pagos y reportes.
+- Landing, cumplimiento legal, observabilidad, CI, despliegue y beta.
+- Herramientas locales no instaladas: `supabase` CLI, `psql`, Docker y `vercel` CLI.
+
+## 2. Decisiones confirmadas
+
+| Tema | Decisión | Consecuencia |
+|---|---|---|
+| Cobertura del MVP | Solo Colombia | Moneda COP, teléfonos `+57`, zona `America/Bogota`. El esquema conserva `zona_horaria` y `moneda` por negocio para ampliar después. |
+| Confirmación de la cita | Confirmada automáticamente | La reserva ocupa el horario de inmediato. El botón «Confirmar» del recordatorio solo registra la respuesta; «Cancelar» libera el horario. |
+| Correo del cliente | Opcional en la reserva | En plan Gratis solo hay recordatorio por correo si el cliente lo dejó. No se garantiza recordatorio a quien no aporte correo. |
+| Aislamiento entre negocios | RLS estricta | Drizzle usa un rol restringido y RLS activo en cada transacción; las escrituras públicas pasan por funciones controladas. |
+| Recordatorios cada 5 minutos | Supabase `pg_cron` | `pg_cron` + `pg_net` llaman a la ruta protegida de la app. No se usa Vercel Cron como programador principal. |
+
+## 3. Contradicciones, riesgos y decisiones previas
+
+### 3.1 Contradicciones del documento y resolución
+
+1. **Plan Gratis con recordatorios por correo vs. reserva solo con nombre y teléfono.** Resuelto: correo opcional; sin correo no hay recordatorio por correo en Gratis.
+2. **Confirmación por WhatsApp al reservar vs. estado `pendiente` y botón «Confirmar».** Resuelto: la cita nace `confirmada`. El estado `pendiente` no se usa en el MVP y «Confirmar» solo registra la respuesta del cliente. No hay retención temporal de horarios.
+3. **«Todas las tablas llevan `business_id`» vs. modelo propuesto.** `member_services`, `working_hours`, `time_off`, `reminders` y `subscriptions` no lo incluían. Resuelto: todas las tablas de negocio llevan `business_id`, con claves foráneas compuestas para impedir referencias cruzadas entre negocios. Única excepción global: `webhook_events`.
+4. **«Guardar en UTC y convertir solo al mostrar» vs. horarios semanales.** Los horarios de atención son horas locales repetitivas; los bloqueos y citas son instantes. Resuelto: `working_hours` usa día y hora local; `time_off` y `appointments` usan `timestamptz`; la conversión ocurre al calcular disponibilidad, no solo al renderizar. En el MVP se acepta únicamente `America/Bogota` (UTC-5, sin horario de verano).
+5. **Drizzle con `DATABASE_URL` vs. RLS como garantía principal.** Una conexión con rol privilegiado ignora RLS. Resuelto: rol de migración separado y rol de runtime sin `BYPASSRLS`; cada operación fija rol y claims dentro de la transacción. Las funciones públicas `SECURITY DEFINER` solo pueden ejecutarse; las tablas no se exponen a `anon`. Validar en Fase 2 que funcione con el pooler de Supabase; si no funciona, se corrige antes de seguir.
+6. **«Cualquiera» vs. restricción de exclusión por profesional.** Una exclusión con `member_id` nulo no bloquea el cruce. Resuelto: `appointments.member_id` es obligatorio; «cualquiera» se resuelve asignando un profesional concreto y disponible dentro de la misma transacción.
+7. **Ruta `/[slug]` en la raíz vs. rutas del panel, auth y marketing.** Resuelto: se mantiene `/[slug]` con una lista única de slugs reservados (`login`, `registro`, `onboarding`, `agenda`, `clientes`, `servicios`, `equipo`, `reportes`, `ajustes`, `precios`, `api`, `auth`, etc.) y pruebas de colisión. Las rutas estáticas tienen prioridad sobre el segmento dinámico.
+8. **Dos carpetas de migraciones y `policies.sql` suelto.** Resuelto: una sola fuente, `supabase/migrations/`, gestionada con Drizzle Kit (incluidas migraciones SQL personalizadas para RLS, restricciones, funciones y `pg_cron`). Se eliminan `src/lib/db/migrations` y `supabase/policies.sql` como fuentes separadas.
+9. **Límite de «profesionales» sin definición.** ¿El dueño cuenta? Resuelto: se cuentan miembros activos con `es_atendible = true`; el dueño puede ser atendible y entonces cuenta. Un dueño solo administrativo no consume cupo.
+10. **Precios y reportes.** `precio_final` no existe hasta atender y los precios de servicios pueden cambiar. Resuelto: la cita guarda snapshot de nombre, duración y precio; al marcar «atendida» se propone ese precio y se permite ajustar `precio_final`. Ingresos = suma de `precio_final` de citas atendidas en el periodo; inasistencia = `no_asistio / (atendidas + no_asistio)`; canceladas fuera del denominador.
+11. **Tres opciones de programación y planes gratuitos.** El documento pide cron cada 5 minutos y sugiere planes gratuitos. Resuelto: `pg_cron`; no se asume que el cron gratuito de Vercel permita esa frecuencia. Verificar en Fase 0/13 que el plan de Supabase contratado permita `pg_cron` y `pg_net` y cómo guardar el secreto.
+12. **Pasarelas de pago sin elegir.** Resuelto: decidir una sola antes de la Fase 19 (Wompi o Mercado Pago para Colombia); Stripe queda fuera del MVP. No programar cobros hasta verificar suscripción recurrente, moneda COP, prueba, webhooks y tarifas vigentes.
+13. **Variables de entorno incompletas.** Faltan, como mínimo, secretos de firma de webhooks, token de verificación, URL pública y credenciales de push. Se ampliará `.env.example` en cada fase; los secretos reales nunca se versionan.
+14. **Realtime y disponibilidad pública.** Un cliente anónimo no puede leer `appointments` sin filtrar datos personales. Resuelto: la página pública refresca disponibilidad por consulta/RPC y reintenta si hay conflicto; Realtime con RLS se usa solo en el panel autenticado.
+15. **Permisos del rol `staff`.** El documento solo dice «ve su propia agenda y marca citas como atendidas». Resuelto: `staff` solo accede a su agenda y a sus propias citas; no ve clientes, reportes, equipo, configuración ni agenda de otros. El dueño ve todo su negocio.
+
+### 3.2 Riesgos y decisiones abiertas
+
+- **RLS estricta con Drizzle y pooler:** es la decisión técnica de mayor riesgo. La Fase 2 debe demostrar aislamiento real con el rol de runtime antes de construir producto. Si el pooler o los permisos de Supabase lo impiden, hay que resolverlo o volver a decidir; no simularlo con filtros en aplicación.
+- **`pg_cron`/`pg_net`, secretos y planes de Supabase:** verificar disponibilidad, límites y exposición del `CRON_SECRET` antes de Fase 13. Si no es viable en el plan disponible, la alternativa es Inngest u otro programador, con decisión explícita.
+- **Versiones sin fijar:** el documento usa `@latest`. No se asume Tailwind v3, `tailwind.config.ts`, `middleware.ts` ni ninguna versión concreta: la Fase 1 fija versiones en `package.json` y lockfile y ajusta nombres de archivo a lo que genere el scaffold.
+- **Dependencias no listadas en el documento:** no se instalarán sin aprobación. Casos concretos: librería de zonas horarias con horario de verano (no necesaria para Colombia), librería de gráficos (se usarán SVG/CSS), Redis (el límite de intentos se hará en Postgres), SDK de Resend (se puede usar `fetch`), librería Web Push (necesaria en Fase 17), paquetes de Serwist para Next.js (Fase 16) y Sentry/PostHog (Fase 23).
+- **WhatsApp depende de Meta:** verificación de cuenta, número y aprobación de plantillas pueden tardar. El producto debe funcionar sin WhatsApp activo; se usa bandera de configuración y Resend como respaldo cuando haya correo.
+- **PWA y privacidad:** no se cachearán páginas privadas ni respuestas de API en cachés compartidas del service worker. La agenda offline se guardará por usuario y se borrará al cerrar sesión. Push en iOS exige PWA instalada; no prometer paridad total.
+- **Costo de mensajes y pasarela:** verificar tarifas vigentes antes de fijar precios; no están validadas en este plan.
+- **Cumplimiento legal:** se requiere autorización de datos, política de privacidad, opción de eliminación y gestión de consentimiento para WhatsApp. No es solo texto: afecta formulario, base de datos y borrado.
+- **Valores iniciales propuestos, configurables:** paso de 15 minutos, antelación mínima de 30 minutos, máximo 60 días hacia adelante, sin buffers entre citas, jornadas sin cruzar medianoche, cupo Gratis de 30 citas no canceladas creadas por mes calendario local (reprogramar no crea cupo nuevo; cancelar libera cupo). Se definirán en `src/config/reservas.ts` y `src/config/planes.ts`; cambiarlos no cambia la arquitectura.
+
+## 4. Arquitectura acordada
+
+- **Monolito modular Next.js (App Router).** Server Components para lectura; Server Actions y Route Handlers para escritura; lógica de dominio en `src/features/*`.
+- **URLs:** `/[slug]` y `/[slug]/reservar` públicas; `/login`, `/registro`, `/onboarding`; panel en `/agenda`, `/clientes`, `/servicios`, `/equipo`, `/reportes`, `/ajustes`; rutas API en `/api/*`. La landing y `/precios` viven en el grupo `(marketing)`.
+- **Datos:** Supabase Postgres + Drizzle. Migraciones en `supabase/migrations/`. Runtime con `app_runtime` sin `BYPASSRLS`; migraciones con rol propietario. Helpers de servidor: `conUsuario` (rol `authenticated` + claims del usuario) y `conAnonimo` (rol `anon`). Toda tabla de negocio tiene RLS; `anon` no tiene permisos sobre tablas, solo `EXECUTE` sobre funciones públicas concretas. Las funciones `SECURITY DEFINER` fijan `search_path`, revocan permisos a `PUBLIC` y otorgan solo lo necesario.
+- **Escrituras públicas:** reservar, consultar disponibilidad, cancelar y reprogramar se hacen mediante funciones SQL transaccionales. Así la validación de cupo, la exclusión de solapamientos, el cupo del plan y el registro de tokens ocurren en una sola transacción.
+- **Autenticación:** Supabase Auth con correo/contraseña y Google. La sesión se refresca en el servidor. `service_role` solo se usa en servidor para invitar personal; nunca en cliente.
+- **Estados de cita:** `confirmada → atendida`, `confirmada → no_asistio`, `confirmada → cancelada`. Una cita cerrada no cambia de estado. Reprogramar actualiza inicio/fin de la misma cita y recalcula recordatorios.
+- **Recordatorios:** tabla `reminders` como cola persistente con estados (`programado`, `procesando`, `enviado`, `fallido`, `omitido`, `cancelado`), unicidad por cita/tipo/canal, bloqueo con `FOR UPDATE SKIP LOCKED` y reintentos. Incluye confirmación, recordatorio 24 h y 2 h. Regla: el recordatorio de 24 h solo se programa si faltan al menos 24 h; el de 2 h, si faltan al menos 2 h; al cancelar se cancelan los pendientes.
+- **Canales:** si el plan incluye WhatsApp y hay teléfono, se intenta WhatsApp; si falla tras los reintentos y hay correo, se crea correo de respaldo. Plan Gratis: solo correo si el cliente lo dio. Adaptadores con modo de prueba para no enviar mensajes reales en tests.
+- **Zona horaria y dinero:** MVP solo `America/Bogota`; fechas en UTC (`timestamptz`/ISO) y horas locales para horarios. Dinero en enteros de la unidad mínima de la moneda (`precio_centavos`, `precio_final_centavos`, `moneda = COP`), nunca en flotantes.
+- **Estado de servidor y formularios:** TanStack Query para agenda/disponibilidad interactiva; React Hook Form + Zod; URL/estado local para el wizard; Zustand solo si aparece una necesidad real. Animaciones con Motion respetando `prefers-reduced-motion`.
+- **Planes:** `src/config/planes.ts` define límites; `subscriptions` es la única fuente del plan y estado; `obtenerDerechos(businessId)` centraliza la decisión. No se duplica el estado de suscripción en `businesses`.
+- **Tablas y campos añadidos al modelo del documento:** `businesses.moneda`, `slot_interval_min`, `min_advance_min`, `max_advance_days`, `whatsapp_habilitado`, `creado_en`; `members.es_atendible`, `activo`, `estado_invitacion`; `appointments` con `business_id`, snapshot de servicio/precio, `idempotency_key`, `creado_en`, `actualizado_en`; `customers` con teléfono normalizado E.164, correo opcional y marcas de consentimiento; `reminders` con intentos, próximo intento, error y unicidad; `appointment_tokens` (hash del token, propósito, expiración, revocación); `webhook_events` (idempotencia); `rate_limits`; `push_subscriptions` y cola de notificaciones push (Fase 17).
+
+## 5. Fases de implementación
+
+Cada fase está pensada para completarse y verificarse en una sesión de trabajo. Las dependencias de npm se instalan solo en la fase que las usa. Ninguna fase se considera terminada si falla su verificación.
+
+### Fase 0 — Prerrequisitos externos y entorno
+
+- **Objetivo:** dejar listas las cuentas y decisiones de infraestructura antes de escribir código.
+- **Archivos:** ninguno en el repositorio; como máximo un `.env.local` local no versionado.
+- **Dependencias a instalar:** ninguna todavía. Crear proyecto de Supabase de desarrollo, cuenta de Vercel (puede ser después), proyecto de Google Cloud para OAuth si se usa Google, y definir si la base local será un proyecto Supabase en la nube o Supabase local (requiere instalar Docker y Supabase CLI). Verificar que el plan de Supabase permita `pg_cron` y `pg_net`.
+- **Cómo verificar:** conexión exitosa a la base de desarrollo con un cliente o script mínimo; URL de callback de Auth definida; confirmar que hay dos URLs/roles de base de datos disponibles (migración y runtime) y que los secretos están fuera del repositorio.
+- **Qué queda fuera:** todo el código, migraciones, scaffold y cobros.
+
+#### Seguimiento de la Fase 0 · 19 de diciembre de 2026
+
+- [x] Se eligió Supabase en la nube para desarrollo. `turnoya-dev` en `us-east-1` está activo, plan Free, costo cotizado de USD 0 al mes.
+- [x] El MCP conectó a PostgreSQL 17.12. El esquema `public` estaba vacío y el asesor de seguridad no reportó alertas.
+- [x] Por autorización expresa se habilitaron `pg_cron` 1.6.4, `pg_net` 0.20.4 y `btree_gist` 1.7 mediante la migración remota `habilitar_extensiones_turnoya`. `pgcrypto` 1.3 ya estaba instalada. Se verificaron las cuatro y no hay tareas programadas.
+- [x] Se configuró en este proyecto de Codex el MCP limitado a desarrollo y solo lectura, con el conector de cuenta deshabilitado en la configuración local.
+- [x] Tras la Fase 1 se guardaron únicamente las dos variables públicas en `.env.local`. Git ignora el archivo y `.env.example` conserva todos los valores vacíos.
+- [ ] Verificar el acceso efectivo en una nueva sesión tras autorizar el MCP restringido.
+- [ ] Configurar en privado los secretos del servidor y la conexión de migración. Preparar la contraseña de `app_runtime` en un gestor y completar la conexión de runtime cuando exista el rol.
+- [ ] Configurar la redirección de Auth para `/auth/callback` y Google OAuth si se utiliza. Quedan por decidir la base de pruebas separada y la configuración posterior de Vercel.
+- [ ] En Fase 2, conciliar el historial de la migración remota con `supabase/migrations/` antes de aplicar cambios. Probar con el pooler que el rol restringido respeta RLS y que el rol y los claims no se filtran entre transacciones.
+
+### Fase 1 — Scaffold, calidad y estructura base
+
+- **Objetivo:** proyecto Next.js ejecutable con TypeScript, Tailwind, shadcn/ui, lint, formato, typecheck, pruebas unitarias y scripts npm; `AGENTS.md` en la raíz.
+- **Archivos a crear/modificar:** `package.json`, lockfile, `next.config.*`, `tsconfig.json`, configuración de ESLint y Prettier, `src/app/layout.tsx`, `src/app/page.tsx`, `src/app/globals.css`, `src/lib/utils.ts`, `components.json`, `vitest.config.ts`, `tests/unit/smoke.test.ts`, `.env.example`, `.gitignore`, `AGENTS.md`, `README.md`; carpetas base `src/features`, `src/components`, `src/config`, `src/lib`, `src/types`, `tests/unit`.
+- **Dependencias a instalar:** las del scaffold (`create-next-app@latest` con TypeScript, Tailwind, App Router y `--src-dir`), `shadcn@latest init`, `prettier` y `vitest` como desarrollo. El resto del stack se instala en su fase. Fijar las versiones resueltas en `package.json` y lockfile; no asumir nombres de configuración de versiones anteriores.
+- **Cómo verificar:** `npm run lint`, `npm run typecheck`, `npm run test` y `npm run build` pasan; `npm run dev` muestra la página base a 360 px sin desbordamiento; `AGENTS.md` coincide con los scripts reales.
+- **Qué queda fuera:** base de datos, autenticación, componentes de producto, Serwist, Sentry y PostHog.
+
+#### Verificación de la Fase 1 · 19 de diciembre de 2026
+
+- [x] Repositorio local, Next.js con App Router, TypeScript, Tailwind, shadcn/ui, Prettier y Vitest. Las versiones directas coinciden con el lockfile.
+- [x] Pasaron `lint`, `typecheck`, `test`, `format:check` y `build`. Chrome mostró la página en español a 360 × 800 sin desbordamiento horizontal.
+- [ ] Revisar en una actualización autorizada la compatibilidad de los plugins de React, accesibilidad e importaciones de Next.js con ESLint 10. Se fijó ESLint 9.39.5 por compatibilidad y npm advierte que esa rama terminó su soporte.
+
+### Fase 2 — Base de datos, RLS estricta y tenancy
+
+- **Objetivo:** pipeline de migraciones y acceso a datos con aislamiento demostrado por la base de datos.
+- **Archivos a crear/modificar:** `drizzle.config.ts`, `src/lib/db/schema.ts`, `src/lib/db/index.ts`, `src/lib/db/tenant.ts` (helpers de transacción con rol y claims), migraciones iniciales en `supabase/migrations/` (tablas `businesses`, `members`, `subscriptions`, extensiones, roles/grants, funciones auxiliares y políticas RLS), `tests/integration/tenant.test.ts`, `vitest.integration.config.ts` si hace falta, `.env.example`.
+- **Dependencias a instalar:** `drizzle-orm`, `postgres` y `drizzle-kit` (desarrollo).
+- **Cómo verificar:** aplicar migraciones desde una base vacía; `npm run test:db` demuestra que el usuario A no puede leer ni modificar el negocio/miembros de B, que `anon` no lee tablas directamente, que el rol de runtime no tiene `BYPASSRLS` y que `SET LOCAL ROLE` + claims funciona con la conexión usada. Prueba de que las migraciones se pueden reaplicar desde cero.
+- **Qué queda fuera:** tablas de dominio, Auth UI, funciones públicas de reserva y cualquier pantalla.
+
+### Fase 3 — Modelo de dominio, restricciones e índices
+
+- **Objetivo:** esquema completo del negocio con integridad, exclusiones y RLS en todas las tablas.
+- **Archivos a crear/modificar:** `src/lib/db/schema.ts`, migraciones nuevas en `supabase/migrations/` con `btree_gist`, restricción de exclusión, claves foráneas compuestas, checks, índices y políticas RLS, `tests/integration/constraints.test.ts`, `tests/integration/rls.test.ts`, `src/config/reservas.ts` y `src/config/planes.ts` (valores iniciales y tipos).
+- **Dependencias a instalar:** ninguna adicional.
+- **Cómo verificar:** `npm run db:migrate` y `npm run test:db`: dos citas del mismo profesional con rangos solapados fallan; citas adyacentes `[inicio, fin)` se permiten; distinto profesional o cita cancelada se permiten; no se puede referenciar un servicio/cliente/miembro de otro negocio; teléfono duplicado en el mismo negocio falla; cada tabla de negocio tiene RLS activa y probada; `EXPLAIN` de disponibilidad usa `appointments(member_id, inicio)`.
+- **Qué queda fuera:** lógica de disponibilidad, funciones RPC de reserva, UI.
+
+### Fase 4 — Autenticación, onboarding y shell del panel
+
+- **Objetivo:** un dueño puede registrarse, iniciar sesión, crear su negocio y entrar a un panel protegido con navegación móvil.
+- **Archivos a crear/modificar:** `src/lib/supabase/client.ts`, `server.ts`, `middleware.ts` (o el archivo equivalente que use la versión instalada de Next.js), `src/app/auth/callback/route.ts`, `src/app/(auth)/login/page.tsx`, `registro/page.tsx`, `src/app/onboarding/page.tsx`, `src/features/auth/*`, `src/features/negocio/*`, `src/app/(dashboard)/layout.tsx`, `src/app/(dashboard)/agenda/page.tsx` y placeholders de las demás secciones, `src/components/layout/{BottomNav,Sidebar,Header}.tsx`, `src/lib/validaciones.ts`, pruebas unitarias y E2E de registro/onboarding.
+- **Dependencias a instalar:** `@supabase/supabase-js`, `@supabase/ssr`, `zod`, `react-hook-form`, `@hookform/resolvers`, componentes shadcn necesarios y `@playwright/test` (desarrollo) con Chromium. RPC/transacción para crear negocio + miembro dueño.
+- **Cómo verificar:** unitarias de slug y validaciones; `npm run test:e2e` registra un dueño, crea negocio, recarga y sigue autenticado, cierra sesión y no entra al panel; un usuario sin negocio es redirigido a onboarding; el negocio creado solo es visible para su dueño; Google OAuth se prueba manualmente en desarrollo si está configurado.
+- **Qué queda fuera:** CRUD de servicios, equipo, horarios, reservas y recuperación de contraseña más allá del flujo estándar de Supabase.
+
+### Fase 5 — Servicios
+
+- **Objetivo:** el dueño crea, edita, activa/desactiva y lista servicios con duración y precio.
+- **Archivos a crear/modificar:** `src/features/servicios/{actions.ts,queries.ts,schemas.ts}`, componentes en `src/features/servicios/components/`, `src/app/(dashboard)/servicios/page.tsx`, pruebas unitarias, de integración y E2E.
+- **Dependencias a instalar:** componentes shadcn que falten (formulario, diálogo/hoja, interruptor, notificaciones). No instalar librerías nuevas de terceros.
+- **Cómo verificar:** unitarias de Zod (precio entero no negativo, duración válida); E2E crea, edita y desactiva un servicio a 360 px; un negocio B no lee ni modifica el servicio de A; servicio inactivo no aparece para reservar (se comprueba cuando exista la página pública).
+- **Qué queda fuera:** asignación de servicios a profesionales, horarios y disponibilidad.
+
+### Fase 6 — Equipo, invitaciones y roles
+
+- **Objetivo:** el dueño gestiona miembros, marca quién es atendible, asigna servicios e invita personal; se aplican permisos y límite de profesionales.
+- **Archivos a crear/modificar:** `src/lib/supabase/admin.ts` (solo servidor), `src/features/equipo/*`, `src/features/suscripcion/derechos.ts` (primera versión de límites), `src/app/(dashboard)/equipo/page.tsx`, `src/app/(auth)/aceptar-invitacion/page.tsx` o manejo en callback, migración si falta algún campo, pruebas unitarias/integración/E2E.
+- **Dependencias a instalar:** ninguna nueva; las invitaciones usan Supabase Auth Admin y el correo integrado de Supabase. Configurar plantillas y URL de redirección.
+- **Cómo verificar:** unitarias de límite de profesionales (Gratis 1, Básico 2, Pro 8; solo activos y atendibles); integración de que `staff` no puede leer clientes, reportes, configuración ni agenda ajena; E2E o prueba manual de invitar un correo de prueba, aceptar y entrar como staff; no se puede superar el límite aunque se llame la acción directamente.
+- **Qué queda fuera:** horarios, bloqueos, disponibilidad y notificaciones push.
+
+### Fase 7 — Horarios de atención y bloqueos
+
+- **Objetivo:** configurar horarios semanales por profesional (varios tramos por día) y bloqueos o descansos (`time_off`).
+- **Archivos a crear/modificar:** `src/features/horarios/{actions.ts,queries.ts,schemas.ts}`, componentes, `src/app/(dashboard)/equipo/[memberId]/horarios/page.tsx`, migraciones solo si faltan restricciones, pruebas unitarias/integración/E2E.
+- **Dependencias a instalar:** componentes shadcn faltantes; ninguna librería de fechas.
+- **Cómo verificar:** unitarias de validación (hora inicio < fin, sin tramos solapados, día 0-6); E2E configura dos tramos en un día, agrega un bloqueo y lo elimina; solapamientos rechazados en servidor; un profesional no puede editar horarios ajenos; horas se guardan como hora local y los bloqueos como instantes UTC.
+- **Qué queda fuera:** cálculo de huecos disponibles y reserva.
+
+### Fase 8 — Motor de disponibilidad
+
+- **Objetivo:** función pura y probada que calcula huecos reservables; capa de lectura que reúne los datos necesarios.
+- **Archivos a crear/modificar:** `src/lib/fechas.ts`, `src/config/reservas.ts`, `src/features/reservas/disponibilidad.ts`, `src/features/reservas/schemas.ts`, `src/features/reservas/queries.ts` (lectura interna), `tests/unit/fechas.test.ts`, `tests/unit/disponibilidad.test.ts`.
+- **Dependencias a instalar:** ninguna. Para Colombia se usa conversión explícita UTC-5 sin librería; si más adelante se admite una zona con horario de verano, se evalúa una librería o implementación específica.
+- **Cómo verificar:** `npm run test` con casos: primer y último hueco del día, servicio que no cabe, paso de 15 min, duración 30/45/60, dos tramos el mismo día, bloqueo total/parcial, cita adyacente, cita solapada, hora actual + antelación mínima, límite de 60 días, servicio no asignado a un profesional, profesional inactivo o no atendible, selección «cualquiera» con orden determinista por carga del día y desempate por id; fechas cerca de medianoche y cambio de mes en Bogotá.
+- **Qué queda fuera:** UI, endpoint público y persistencia de reservas.
+
+### Fase 9 — Página pública de reservas: lectura y wizard
+
+- **Objetivo:** página pública por slug y wizard móvil por pasos que muestra servicios, profesional o «cualquiera», días y horas disponibles, sin crear aún la cita.
+- **Archivos a crear/modificar:** `src/app/(publico)/[slug]/page.tsx`, `src/app/(publico)/[slug]/reservar/page.tsx`, `src/features/reservas/components/*` (wizard y pasos), `src/features/reservas/hooks/useDisponibilidad.ts`, `src/components/providers/QueryProvider.tsx`, `src/app/api/publico/[slug]/disponibilidad/route.ts` o RPC equivalente, migración de función pública de lectura, pruebas unitarias/E2E.
+- **Dependencias a instalar:** `@tanstack/react-query`; componentes shadcn faltantes. No instalar Zustand: el estado del wizard vive en URL/estado local.
+- **Cómo verificar:** E2E a 360×800 recorre servicio → profesional → día → hora → resumen sin iniciar sesión; respuestas de disponibilidad no contienen nombres, teléfonos ni IDs de clientes; un slug reservado o inexistente devuelve 404; `anon` no puede consultar tablas directamente; la disponibilidad coincide con el motor para un conjunto de datos fijo.
+- **Qué queda fuera:** confirmar reserva, límite de intentos, calendario y notificaciones.
+
+### Fase 10 — Reserva transaccional, límite de intentos y confirmación
+
+- **Objetivo:** crear la cita de forma atómica y segura, con cupo de plan, protección contra dobles reservas y confirmación en pantalla.
+- **Archivos a crear/modificar:** migraciones con `crear_reserva_publica` y la función pública de disponibilidad (si no se hizo en Fase 9), tablas de `rate_limits` y campos de idempotencia si faltan, `src/app/api/publico/...` o Server Action que invoca la RPC, `src/features/reservas/{reserva.ts,rate-limit.ts,calendario.ts}`, `src/app/(publico)/[slug]/confirmacion/[token]/page.tsx`, `src/app/api/citas/[token]/calendario/route.ts`, pruebas de integración de concurrencia/cupo/límite, E2E del flujo completo hasta confirmación.
+- **Dependencias a instalar:** ninguna; el archivo `.ics` se genera con código propio.
+- **Cómo verificar:** `npm run test:db` con dos o más intentos concurrentes sobre el mismo horario y profesional: exactamente uno confirma y el resto recibe conflicto; con «cualquiera», los intentos se reparten entre profesionales elegibles o fallan si ya no hay cupo; reintento con la misma clave de idempotencia devuelve la misma cita; límite de intentos por IP/slug responde 429; en Gratis la cita 31 del mes se rechaza y una cancelada no cuenta; la página de confirmación y el `.ics` funcionan con token aleatorio; no se filtra PII; E2E móvil completo pasa.
+- **Qué queda fuera:** envío real de correo/WhatsApp, agenda del panel, cancelar/reprogramar desde enlace.
+
+### Fase 11 — Agenda del negocio en tiempo real
+
+- **Objetivo:** el dueño ve la agenda diaria/semanal y actualiza estados; el staff ve solo su agenda; una reserva nueva aparece sin recargar.
+- **Archivos a crear/modificar:** `src/app/(dashboard)/agenda/page.tsx`, `src/features/agenda/{actions.ts,queries.ts,schemas.ts}`, componentes de agenda y detalle, `src/components/motion/{FadeIn,StaggerList,BottomSheet}.tsx` según uso real, migración que agrega `appointments` a la publicación `supabase_realtime` y políticas necesarias, pruebas de integración de transiciones y E2E con dos contextos.
+- **Dependencias a instalar:** `motion`; componentes shadcn faltantes. `@tanstack/react-query` ya está instalado.
+- **Cómo verificar:** E2E: negocio A recibe reserva pública y la agenda abierta en otro navegador la muestra sin recargar; marcar atendida actualiza de inmediato (optimista) y persiste; si falla el servidor, la UI revierte; transiciones inválidas se rechazan en servidor; staff solo ve sus citas y no puede cambiar las de otro; `prefers-reduced-motion` desactiva animaciones; sin fugas por Realtime.
+- **Qué queda fuera:** reportes, recordatorios y notificaciones push.
+
+### Fase 12 — Clientes e historial
+
+- **Objetivo:** el dueño consulta clientes, busca por nombre/teléfono y ve su historial de citas y notas.
+- **Archivos a crear/modificar:** `src/app/(dashboard)/clientes/page.tsx`, `src/app/(dashboard)/clientes/[id]/page.tsx`, `src/features/clientes/{queries.ts,actions.ts,schemas.ts}`, componentes, pruebas unitarias/integración/E2E.
+- **Dependencias a instalar:** componentes shadcn faltantes; ninguna nueva de terceros.
+- **Cómo verificar:** una reserva crea o reutiliza el cliente por teléfono normalizado; búsqueda y detalle muestran historial correcto; el dueño puede editar notas; otro negocio y un `staff` no acceden; las pruebas de RLS siguen pasando.
+- **Qué queda fuera:** exportaciones, campañas, etiquetas y marketing.
+
+### Fase 13 — Recordatorios por correo y pg_cron
+
+- **Objetivo:** programar y enviar confirmación, recordatorio de 24 h y de 2 h por correo; procesar la cola cada 5 minutos con `pg_cron`.
+- **Archivos a crear/modificar:** `src/app/api/cron/recordatorios/route.ts`, `src/lib/email.ts` (adaptador Resend con modo de prueba), `src/features/recordatorios/{programar.ts,procesar.ts,canales.ts,schemas.ts}`, migración que actualiza las RPC de reserva/cancelación para crear o anular recordatorios y agenda el job de `pg_cron`/`pg_net`, pruebas unitarias con reloj falso y de integración de la cola, `.env.example` (`RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL`, `CRON_SECRET` y secreto del cron).
+- **Dependencias a instalar:** ninguna de npm si se usa `fetch` contra la API de Resend; si se prefiere su SDK, es una dependencia nueva a aprobar. En Supabase: habilitar `pg_cron` y `pg_net`.
+- **Cómo verificar:** unitarias de reglas (24 h solo si faltan ≥24 h; 2 h solo si faltan ≥2 h; sin correo no se crea envío; cancelada no genera envíos); invocar la ruta sin secreto devuelve 401; dos ejecuciones simultáneas no duplican envíos; fallo simulado reintenta según política y no bloquea la cola; el job aparece en Supabase y llama a la ruta; correo real de prueba recibido en staging; en Gratis sin correo no se envía nada.
+- **Qué queda fuera:** WhatsApp, enlaces de gestión y push.
+
+### Fase 14 — WhatsApp Cloud API y webhook
+
+- **Objetivo:** enviar confirmación y recordatorios por WhatsApp en planes pagos, procesar botones Confirmar/Cancelar y usar correo como respaldo.
+- **Archivos a crear/modificar:** `src/lib/whatsapp.ts`, `src/app/api/webhooks/whatsapp/route.ts`, `src/features/recordatorios/whatsapp.ts`, migraciones para `webhook_events` y estados necesarios, plantillas/parametrización documentada fuera del código, pruebas con fixtures de webhooks y firmas, `.env.example` (`WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_ENABLED` y afines).
+- **Dependencias a instalar:** ninguna de npm; se usa `fetch` contra la API de Meta.
+- **Cómo verificar:** unitarias de firma `X-Hub-Signature-256` (válida, inválida, ausente) y de mapeo de botones; GET de verificación del webhook; replay del mismo evento no duplica efectos; «Confirmar» registra respuesta sin retroceder estado; «Cancelar» libera el horario y anula el recordatorio de 2 h; fallo de WhatsApp con correo disponible genera correo de respaldo; con `WHATSAPP_ENABLED=false` todo sigue funcionando por correo; prueba real en staging solo si Meta ya aprobó número y plantillas.
+- **Qué queda fuera:** envío masivo, marketing, respuestas libres fuera de botones y gestión de conversaciones.
+
+### Fase 15 — Cancelar y reprogramar desde enlace tokenizado
+
+- **Objetivo:** el cliente gestiona su cita sin cuenta mediante un enlace opaco recibido por correo o WhatsApp.
+- **Archivos a crear/modificar:** `src/app/(publico)/[slug]/cita/[token]/page.tsx`, `src/features/reservas/gestion.ts`, RPC `cancelar_cita_publica` y `reprogramar_cita_publica` en migraciones, plantillas de mensajes con enlace, notificación al dueño por correo y evento en la app, pruebas de integración/E2E.
+- **Dependencias a instalar:** ninguna.
+- **Cómo verificar:** E2E con enlace de modo prueba: cancelar libera el horario, anula recordatorios y avisa al dueño; reprogramar ocupa el nuevo horario, libera el anterior y recalcula recordatorios; no se puede reprogramar al pasado, a un hueco ocupado ni a un profesional no habilitado; conflicto concurrente se rechaza sin dejar datos a medias; token inválido, revocado o vencido no permite acciones; una cita atendida no se cancela; no se puede usar el token de un negocio en otro.
+- **Qué queda fuera:** lista de espera, sincronización con Google Calendar y reprogramación automática por el negocio.
+
+### Fase 16 — PWA instalable y agenda sin conexión
+
+- **Objetivo:** instalar la app en el celular, cargar el shell con mala conexión y consultar la agenda del día ya cargada.
+- **Archivos a crear/modificar:** `public/manifest.webmanifest`, iconos en `public/icons/`, configuración de Serwist y service worker (`src/app/sw.ts` o equivalente según versión), `next.config.*`, página offline, `src/lib/offline/agendaCache.ts`, integración en agenda y cierre de sesión, pruebas manuales/E2E de offline.
+- **Dependencias a instalar:** paquetes oficiales de Serwist para Next.js (verificar nombres exactos y compatibilidad con la versión de Next.js y el modo de build instalado; no están listados en el documento y no se fija versión aquí).
+- **Cómo verificar:** build de producción con service worker activo; Lighthouse móvil reconoce la app como instalable; con red desactivada tras una visita, el shell carga y el dueño ve la agenda de hoy en modo solo lectura con indicador offline; al cerrar sesión se borra la caché de agenda; un segundo usuario en el mismo dispositivo no ve datos del primero; no se cachean páginas privadas ni respuestas de API en caché compartida.
+- **Qué queda fuera:** push, sincronización en segundo plano y edición offline.
+
+### Fase 17 — Notificaciones push del dueño
+
+- **Objetivo:** el dueño recibe push por nueva reserva, cancelación y reprogramación, si dio permiso.
+- **Archivos a crear/modificar:** manejadores push en el service worker, `src/app/api/push/suscribir/route.ts` (o Server Action), `src/features/notificaciones/*`, `src/lib/push.ts`, migración de `push_subscriptions` y cola de salida push, procesamiento en cron, integración con eventos de cita, pruebas con adaptador simulado, `.env.example` (claves VAPID).
+- **Dependencias a instalar:** librería Web Push compatible con el service worker; **no está definida en el documento**, hay que elegirla y verificar compatibilidad antes de instalar. No inventar nombre ni versión. En Supabase, `pg_cron` ya está operativo.
+- **Cómo verificar:** permiso solicitado solo tras acción explícita del dueño; suscripción válida recibe push de prueba; reserva/cancelación/reprogramación generan un solo push por evento; suscripción caducada (404/410) se elimina; sin permiso no hay error; cola con reintentos; limitación documentada en iOS (requiere app instalada); pruebas no envían push real.
+- **Qué queda fuera:** push para staff o clientes finales, mensajería dentro de la app y preferencias avanzadas por tipo.
+
+### Fase 18 — Planes, límites y estado de suscripción
+
+- **Objetivo:** una única lógica de derechos por plan, aplicada en servidor y visible en el panel.
+- **Archivos a crear/modificar:** `src/config/planes.ts` (consolidado), `src/features/suscripcion/{derechos.ts,esquemas.ts,queries.ts,actions.ts}`, componentes de plan y uso, `src/app/(dashboard)/ajustes/plan/page.tsx`, ajustes en equipo, reservas, recordatorios y reportes para usar `obtenerDerechos`, migración si faltan campos de suscripción, pruebas unitarias/E2E.
+- **Dependencias a instalar:** ninguna.
+- **Cómo verificar:** unitarias con reloj falso para límites y estados (`prueba`, `activa`, `gracia`, `vencida`, `cancelada`), corte de mes en Bogotá, 30/31 citas, profesionales 1/2/8 y canales por plan; E2E: Gratis bloquea el profesional adicional y la cita 31 con mensaje claro; llamar acciones directamente también falla; cambiar plan en base de datos cambia los derechos sin reiniciar la app; reportes y marca personalizada quedan restringidos a Pro.
+- **Qué queda fuera:** checkout, cobros, webhooks de pago y facturación electrónica.
+
+### Fase 19 — Pasarela de pagos, prueba gratuita y webhook
+
+- **Objetivo:** cobrar suscripciones recurrentes en COP con una pasarela elegida, gestionar prueba de 14 días, gracia de 5 días y estados.
+- **Archivos a crear/modificar:** `src/lib/pagos.ts` (adaptador), `src/app/api/webhooks/pagos/route.ts`, `src/features/suscripcion/pagos/*`, páginas/acciones de checkout y cancelación, migración de campos de pasarela si faltan, pruebas con eventos simulados y prueba de extremo a extremo en modo sandbox.
+- **Dependencias a instalar:** SDK oficial de la pasarela elegida solo si se decide usarlo; si la API es por HTTP, sin dependencia npm. **Antes de empezar:** elegir Wompi o Mercado Pago y verificar suscripción recurrente en COP, prueba gratuita, firma de webhook, cancelación y tarifas vigentes. Stripe y otros países quedan fuera.
+- **Cómo verificar:** sandbox: iniciar prueba, pagar Básico/Pro, renovación, pago fallido → 5 días de gracia → degradación a Gratis, cancelación al final del periodo; webhook con firma inválida devuelve error; evento repetido no duplica cobro ni cambio de estado; estados de suscripción y límites reflejan el pago; ningún secreto de pasarela llega al cliente.
+- **Qué queda fuera:** otros países/monedas, Stripe, facturación electrónica/DIAN, planes anuales y cupones.
+
+### Fase 20 — Reportes
+
+- **Objetivo:** el dueño ve ingresos, clientes frecuentes e inasistencia por periodo, con gráficos ligeros y accesibles.
+- **Archivos a crear/modificar:** `src/app/(dashboard)/reportes/page.tsx`, `src/features/reportes/{queries.ts,agregaciones.ts}`, `src/components/charts/*`, pruebas unitarias de agregación, integración de RLS y E2E.
+- **Dependencias a instalar:** ninguna de gráficos: SVG/CSS y `motion` ya instalado; si se quisiera una librería de charts, es dependencia nueva a aprobar.
+- **Cómo verificar:** dataset fijo con totales conocidos; unitarias de límites de día/mes/semana en Bogotá; canceladas no suman ingresos ni entran al denominador de inasistencia; solo citas `atendida` con `precio_final` suman; filtros de periodo; carga diferida del bloque de gráficos; staff y otro negocio no acceden; E2E de dueño con datos sembrados.
+- **Qué queda fuera:** comisiones/nómina, exportación a Excel/PDF, contabilidad y pronósticos.
+
+### Fase 21 — Landing, precios, onboarding guiado y pulido UX
+
+- **Objetivo:** captación y activación: landing, precios, guía de configuración y calidad móvil/accesibilidad.
+- **Archivos a crear/modificar:** `src/app/(marketing)/page.tsx`, `precios/page.tsx`, componentes de marketing, checklist de onboarding en el panel, estados vacíos y de error, `src/components/motion/PageTransition.tsx` si se usa, ajustes de accesibilidad y estilos, pruebas E2E y revisión Lighthouse.
+- **Dependencias a instalar:** ninguna adicional; si se quiere automatizar accesibilidad con axe, es una dependencia nueva a aprobar y se prueba manualmente mientras tanto.
+- **Cómo verificar:** Lighthouse móvil >90 en landing, `/[slug]` y `/[slug]/reservar` sobre build de producción; sin scroll horizontal a 360 px; botones y áreas táctiles ≥44 px; navegación por teclado y foco visible en los flujos principales; contraste correcto; `prefers-reduced-motion` respetado; una cuenta nueva ve checklist y puede completar configuración en menos de 10 minutos; E2E de humo de todos los enlaces.
+- **Qué queda fuera:** blog, SEO avanzado, campañas pagadas, contenido legal definitivo (Fase 22) y traducciones.
+
+### Fase 22 — Cumplimiento legal y borrado de datos
+
+- **Objetivo:** cumplir Ley 1581 de 2012 en los flujos reales: autorización, privacidad, eliminación y tratamiento de datos.
+- **Archivos a crear/modificar:** páginas de política de privacidad y términos, textos de autorización y casillas en reserva/onboarding, registro de consentimiento (fecha, versión, origen), acciones para eliminar/anonymizar cliente y solicitar eliminación de cuenta/negocio, migración de campos de consentimiento si faltan, pruebas.
+- **Dependencias a instalar:** ninguna; revisión legal humana recomendada (no es una dependencia npm).
+- **Cómo verificar:** la reserva no se crea sin autorización de datos; el consentimiento queda registrado con versión y fecha; el dueño puede eliminar/anonymizar un cliente sin romper citas históricas ni reportes agregados; la eliminación de negocio/cuenta desactiva acceso y programa el borrado según política; enlaces de privacidad visibles en reserva, landing y panel; pruebas de RLS tras anonimización.
+- **Qué queda fuera:** asesoría jurídica formal, contratos con encargados y transferencias internacionales más allá de documentar proveedores.
+
+### Fase 23 — Observabilidad, CI, despliegue y beta
+
+- **Objetivo:** operar con visibilidad, desplegar a producción y cerrar el MVP con pruebas de regresión.
+- **Archivos a crear/modificar:** configuración de Sentry y PostHog con consentimiento y sin PII, `.github/workflows/ci.yml` (lint, typecheck, unitarias, build; integración/E2E según secretos disponibles), documentación de despliegue y variables en Vercel/Supabase, checklist de beta, correcciones de hallazgos, `README.md` y `AGENTS.md` actualizados.
+- **Dependencias a instalar:** SDK oficial de Sentry para Next.js y SDK de PostHog para el cliente, con nombres exactos y versión según documentación vigente al instalar; cuenta y proyecto en ambos servicios.
+- **Cómo verificar:** CI verde en un pull request; errores de servidor y cliente visibles en Sentry con PII scrubbed; eventos de producto solo con consentimiento; E2E completo contra staging (registro → configuración → reserva pública → agenda → recordatorio simulado → cancelación); smoke test en producción; backups de Supabase activos; alertas de fallos de cron/webhooks; checklist de beta con 5-10 negocios reales.
+- **Qué queda fuera:** funcionalidades posteriores al lanzamiento (lista de espera, paquetes/bonos, reseñas, Google Calendar, anticipos, multi-sede).
+
+## 6. Orden y dependencias
+
+- **Cadena crítica:** Fase 0 → 1 → 2 → 3 → 4 → 5/6/7 → 8 → 9 → 10 → 11 → 13 → 14 → 15.
+- **Fases que pueden posponerse sin bloquear la cadena:** 12 (clientes) después de 10; 16 y 17 (PWA/push) después de 11; 18–19 (planes/pagos) antes de abrir cobros reales; 20 (reportes) y 21 (landing/pulido) antes de beta; 22–23 antes de producción.
+- **Puertas de decisión:** si Fase 2 no logra RLS estricta con el rol de runtime, detenerse y resolverlo. Si `pg_cron`/`pg_net` no está disponible en el plan de Supabase, decidir sustituto antes de Fase 13. Si no hay pasarela elegida y verificada, no iniciar Fase 19. Si Serwist no es compatible con el build instalado, no iniciar Fase 16 hasta resolver compatibilidad.
+- **Definición de terminado de cada fase:** código y migraciones versionados; pruebas indicadas pasando; sin secretos ni PII en logs; `npm run lint`, `npm run typecheck`, `npm run test` y `npm run build` verdes (más `test:db` o `test:e2e` cuando aplique); `AGENTS.md` actualizado si cambian comandos o convenciones.
+
+## 7. Decisiones que quedan para su fase (no bloquean empezar)
+
+1. Pasarela de pago colombiana (Wompi o Mercado Pago) y suscripción recurrente: antes de Fase 19.
+2. Librería Web Push y claves VAPID: antes de Fase 17.
+3. Paquetes exactos de Serwist compatibles con la versión de Next.js instalada: antes de Fase 16.
+4. SDK o HTTP directo para Resend: antes de Fase 13 (propuesta: HTTP directo).
+5. Decidir antes de Fase 2 si se usará una base de pruebas separada de `turnoya-dev`.

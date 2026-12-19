@@ -1,0 +1,128 @@
+# AGENTS.md — Reglas del proyecto TurnoYa
+
+SaaS de turnos y recordatorios para negocios pequeños de servicios. Mercado inicial: **Colombia**. Este archivo aplica a todo el repositorio. Leer también `PLAN-IMPLEMENTACION.md` y el documento «Plan de desarrollo TurnoYa».
+
+## 1. Estado y principio general
+
+- El proyecto se construye por fases según `PLAN-IMPLEMENTACION.md`; no adelantar fases ni instalar dependencias de fases futuras.
+- El documento `.docx` es la fuente de producto y no se modifica.
+- Ante ambigüedad: no inventar librerías, versiones, APIs ni reglas de negocio. Si algo no está definido, detenerse y dejarlo documentado.
+- Las versiones se fijan en `package.json` y el lockfile. No usar `@latest` después del scaffold inicial ni actualizar versiones sin pedirlo.
+
+## 2. Stack
+
+- **Framework:** Next.js (App Router) + TypeScript, `src/`.
+- **UI:** Tailwind CSS + shadcn/ui; mobile-first desde 360 px.
+- **Animación:** `motion` (Motion / Framer Motion), respetando `prefers-reduced-motion`.
+- **Estado de servidor:** TanStack Query. **Estado local:** Zustand solo si es imprescindible.
+- **Formularios:** React Hook Form + Zod (esquemas compartidos donde aplique).
+- **Datos:** Supabase Postgres + Drizzle ORM + `postgres`. Migraciones únicamente en `supabase/migrations/`.
+- **Auth, Realtime, Storage:** Supabase.
+- **Correo:** Resend. **WhatsApp:** WhatsApp Cloud API (Meta).
+- **Tareas programadas:** Supabase `pg_cron` + `pg_net` llamando a la ruta protegida de la app.
+- **PWA:** Serwist. **Observabilidad:** Sentry + PostHog (fase de lanzamiento).
+- **Calidad:** Vitest, Playwright, ESLint, Prettier.
+- **Prohibido agregar sin aprobación:** librerías de fechas, gráficos, Redis, SDK de pagos, Web Push, paquetes de Serwist, SDK de Sentry/PostHog o cualquier otra no listada. Si se necesita, proponerla con justificación y esperar decisión.
+
+## 3. Reglas del MVP
+
+- País: Colombia. Moneda `COP`. Teléfonos normalizados a E.164 con `+57`. Zona horaria `America/Bogota` (UTC-5). El esquema conserva `zona_horaria` y `moneda` por negocio, pero el MVP solo acepta esos valores.
+- La cita nace **confirmada**. El estado `pendiente` no se usa. Estados válidos: `confirmada`, `cancelada`, `atendida`, `no_asistio`.
+- El correo del cliente es opcional. En plan Gratis los recordatorios son solo por correo y solo si el cliente lo dejó.
+- «Cualquiera» se resuelve asignando siempre un `member_id` concreto.
+- Límites de plan: Gratis 1 profesional, 30 citas/mes, correo; Básico 2 profesionales, citas ilimitadas, WhatsApp; Pro hasta 8 profesionales, reportes completos, marca personalizada. Profesional = miembro activo con `es_atendible = true`. Los límites se validan siempre en servidor con `obtenerDerechos(businessId)`; nunca confiar en el cliente.
+- Planes y pasarela: una sola pasarela para Colombia, elegida antes de la fase de pagos. Stripe no se implementa en el MVP.
+
+## 4. Arquitectura y datos
+
+- Monolito modular. Lógica de negocio en `src/features/<modulo>/` (`actions.ts`, `queries.ts`, `schemas.ts`, `components/`, `hooks/`). Componentes reutilizables en `src/components/`; configuración en `src/config/`; utilidades e integraciones en `src/lib/`.
+- Rutas: públicas `/[slug]` y `/[slug]/reservar`; auth `/login`, `/registro`; onboarding `/onboarding`; panel `/agenda`, `/clientes`, `/servicios`, `/equipo`, `/reportes`, `/ajustes`; API bajo `/api/`. Los slugs reservados viven en una sola lista y se validan al crear o cambiar el slug.
+- **Nada de lógica de negocio en componentes cliente.** Las páginas protegidas verifican sesión y permiso en servidor; el middleware/proxy solo refresca sesión y redirige lo básico.
+- **Multi-tenancy:** toda tabla de negocio tiene `business_id` (excepto `businesses`, que es la raíz) y RLS activa. No crear tablas de negocio sin `business_id`, políticas RLS y pruebas de aislamiento. `webhook_events` es global.
+- **RLS estricta:** las consultas de la app se ejecutan dentro de los helpers de `src/lib/db/tenant.ts` con el rol de runtime sin `BYPASSRLS` y los claims del usuario. Está prohibido usar el rol de migración, el rol `postgres` o `service_role` para consultas normales del panel o de la página pública.
+- `SUPABASE_SERVICE_ROLE_KEY` solo puede usarse en código de servidor para administración de Auth (invitaciones) o tareas expresamente justificadas; nunca en componentes cliente ni para saltarse RLS en CRUD.
+- Las tablas no se exponen a `anon`. Las lecturas y escrituras públicas (negocio público, disponibilidad, crear/cancelar/reprogramar cita) se hacen con funciones SQL `SECURITY DEFINER` con `search_path` fijado, permisos mínimos y `EXECUTE` otorgado solo al rol necesario.
+- Las funciones públicas son transaccionales: validan negocio, servicio, profesional, horario, cupo del plan, consentimiento y limite de intentos; asignan profesional; insertan/actualizan y devuelven solo lo necesario. No deben filtrar PII ni IDs internos innecesarios.
+- **Nunca** confiar en un `business_id`, `member_id`, precio o rol enviado por el cliente. Derivarlos de la sesión y de la base de datos.
+- **Concurrencia:** la protección contra dobles reservas es la restricción de exclusión de Postgres sobre `(member_id, tstzrange(inicio, fin))` para citas no canceladas. Capturar la violación y responder conflicto o probar el siguiente profesional elegible. No reemplazar esto por una comprobación previa en aplicación.
+- **Fechas:** `timestamptz` en UTC para citas y bloqueos; `time` + día de semana para horarios. Convertir en `src/lib/fechas.ts`; no usar la zona del navegador ni `new Date()` sin control en reglas de negocio. Inyectar reloj en pruebas.
+- **Dinero:** enteros en unidad mínima de la moneda (`*_centavos`); nunca floats. El snapshot de servicio/precio/duración de la cita no se modifica si luego cambia el servicio.
+- **Borrado:** servicios y miembros se desactivan; no se borran si tienen historial. Clientes solo se eliminan/anonymizan según la política de datos.
+- **Migraciones:** generar con Drizzle Kit en `supabase/migrations/`; cambios de RLS, funciones, extensiones, restricciones de exclusión y `pg_cron` van en migraciones SQL personalizadas. Nunca editar una migración ya aplicada; crear otra. No usar `db:push` contra bases compartidas.
+- **Webhooks:** verificar firma, guardar el evento en `webhook_events` y hacer el procesamiento idempotente. Responder rápido según requiera el proveedor.
+- **Recordatorios:** procesar con bloqueo atómico (`FOR UPDATE SKIP LOCKED` o equivalente), unicidad por cita/tipo/canal y reintentos con backoff. No enviar dos veces el mismo mensaje. Cancelar pendientes al cancelar la cita.
+- **Integraciones:** adaptadores en `src/lib/` con modo de prueba; en tests y desarrollo normal no se envían correos, WhatsApp ni push reales. Las banderas (`WHATSAPP_ENABLED`, etc.) se leen en servidor.
+- **Realtime:** suscripciones solo en el panel autenticado y con RLS. La disponibilidad pública se actualiza por refetch; no publicar citas ni PII en canales anónimos.
+- **PWA:** no cachear páginas privadas, RSC autenticado ni respuestas de API en cachés compartidas. La copia offline de agenda se guarda por usuario y se borra al cerrar sesión.
+
+## 5. Convenciones de código
+
+- Idioma del producto y de los textos: español (`es-CO`). Nombres de dominio, tipos, funciones y componentes en español; palabras reservadas de Next.js/React en inglés (`page.tsx`, `layout.tsx`, `use...`).
+- Tablas en inglés y plural según el documento (`businesses`, `members`, `services`, `appointments`, `reminders`, `subscriptions`); columnas en `snake_case` español (`business_id`, `creado_en`, `precio_final_centavos`). En TypeScript, `camelCase` para variables/funciones y `PascalCase` para tipos/componentes.
+- Rutas y archivos en `kebab-case`; componentes en `PascalCase.tsx`.
+- Importaciones con alias `@/`. Evitar imports relativos que suban varios niveles.
+- Server Actions y Route Handlers: validar entrada con Zod, comprobar sesión/rol/negocio, devolver errores tipados y no filtrar mensajes internos. No usar `any`.
+- Componentes de servidor por defecto; `"use client"` solo donde haga falta. Mantener los componentes de servidor libres de secretos.
+- UI móvil: objetivos táctiles ≥44 px, `inputmode` correcto (`tel`, `email`, `numeric`), etiquetas visibles, foco visible, contraste AA, hojas inferiores para acciones en móvil, navegación inferior en el panel (Agenda, Clientes, Servicios, Más) y sidebar desde `lg`. Cero scroll horizontal a 360 px.
+- Animaciones solo con `motion` y patrones reutilizables; siempre respetar `prefers-reduced-motion`. Evitar animar propiedades de layout costosas en listas largas.
+- Copias de UI claras y sin jerga técnica; mensajes de error que digan qué hacer.
+- No dejar `console.log` con datos personales. No registrar tokens, secretos, teléfonos completos ni correos en logs.
+
+## 6. Pruebas
+
+- `tests/unit/`: funciones puras (fechas, disponibilidad, agregaciones, validaciones, reglas de plan). Sin red ni base de datos.
+- `tests/integration/`: base de datos real de desarrollo, RLS, restricciones, RPC, cola de recordatorios, webhooks simulados. Usar `npm run test:db`.
+- `tests/e2e/`: Playwright, viewport móvil por defecto (360×800). Flujos críticos: registro/onboarding, reserva pública, agenda, cancelación/reprogramación. Usar `npm run test:e2e`.
+- Cada tabla nueva o política RLS nueva requiere prueba de aislamiento entre dos negocios. Cada cambio en reservas requiere prueba de concurrencia. Cada regla de negocio requiere al menos una prueba unitaria o de integración.
+- Base de datos de pruebas: nunca usar producción. Los tests de integración pueden limpiar datos solo en la base de desarrollo identificada explícitamente.
+- No usar servicios externos reales en tests: adaptadores falsos para Resend, WhatsApp, pagos y push.
+
+## 7. Comandos
+
+Gestor de paquetes único: **npm** (no mezclar con pnpm/yarn). Los scripts se crean en la Fase 1 y se amplían en Fase 2; si un script no existe todavía, no fingir que funciona.
+
+| Comando | Cuándo usarlo | Requisitos |
+|---|---|---|
+| `npm run dev` | Desarrollo local | La página base de Fase 1 funciona sin credenciales. Los módulos de datos requerirán `.env.local` y la base migrada. |
+| `npm run build` | Antes de cerrar una fase o PR | Variables necesarias para build |
+| `npm run start` | Probar build de producción (PWA, Lighthouse) | `npm run build` previo |
+| `npm run lint` | Siempre antes de cerrar | — |
+| `npm run typecheck` | Siempre antes de cerrar | — |
+| `npm run test` | Pruebas unitarias (rápidas, sin red) | — |
+| `npm run test:watch` | Desarrollo de unitarias | — |
+| `npm run test:db` | Cambios de esquema, RLS, RPC, recordatorios | Base de desarrollo y variables de test |
+| `npm run test:e2e` | Cambios de flujos o antes de PR importante | Base migrada, Playwright y app arrancable |
+| `npm run format` / `npm run format:check` | Formatear / verificar formato | — |
+| `npm run db:generate` | Generar migración tras cambiar el esquema Drizzle | Variables de migración |
+| `npm run db:migrate` | Aplicar migraciones pendientes a una base de desarrollo | `MIGRATION_DATABASE_URL` |
+| `npm run db:studio` | Inspeccionar datos en desarrollo | Variables de base de datos |
+
+- Cierre mínimo de una fase: `npm run lint`, `npm run typecheck`, `npm run test` y `npm run build`; añadir `npm run test:db` si tocó base de datos y `npm run test:e2e` si tocó un flujo de usuario.
+- Las pruebas E2E deben poder ejecutarse contra un servidor local levantado por Playwright y datos de prueba sembrados; no dependen de producción.
+
+## 8. Entorno y secretos
+
+- Variables públicas solo con prefijo `NEXT_PUBLIC_` y sin secretos. El resto vive en `.env.local` (no versionado) y en Vercel/Supabase.
+- `.env.example` se mantiene actualizado con nombres y valores de ejemplo vacíos. Nombres base: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL` (runtime restringido), `MIGRATION_DATABASE_URL`, `APP_URL`, `CRON_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_ENABLED`, credenciales de la pasarela elegida, claves VAPID y claves de Sentry/PostHog. Los nombres exactos se confirman en cada fase.
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` no es un secreto, pero tampoco autoriza escrituras: la seguridad está en RLS y RPC.
+- No commitear `.env*` reales, tokens, contraseñas, URLs con credenciales ni archivos de build.
+
+## 9. Flujo de trabajo
+
+1. Leer la fase correspondiente en `PLAN-IMPLEMENTACION.md` y confirmar que sus dependencias están hechas.
+2. Implementar solo el alcance de la fase, con sus archivos, migraciones y pruebas.
+3. Ejecutar las verificaciones de la fase y corregir hasta que pasen.
+4. Actualizar `AGENTS.md` o el plan solo si cambian comandos, convenciones o decisiones; registrar decisiones nuevas.
+5. Commits pequeños con mensaje tipo Conventional Commits (`feat:`, `fix:`, `test:`, `chore:`, `docs:`); no incluir secretos.
+6. Si se encuentra un bloqueo de arquitectura (RLS, `pg_cron`, versión incompatible de Serwist, pasarela), detenerse y reportarlo antes de rodearlo con una solución no prevista.
+
+## 10. Prohibiciones rápidas
+
+- No usar `service_role` ni el rol de migración en runtime normal.
+- No consultar tablas directamente desde el cliente con la clave anónima.
+- No crear tablas sin RLS, `business_id` y pruebas.
+- No confiar en precios, cupos, roles o `business_id` enviados por el usuario.
+- No enviar mensajes reales desde tests o desarrollo.
+- No cachear datos privados en el service worker.
+- No instalar librerías no aprobadas ni fijar versiones inventadas.
+- No modificar el documento `.docx` ni reescribir migraciones ya aplicadas.
