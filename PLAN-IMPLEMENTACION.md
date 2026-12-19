@@ -151,7 +151,7 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 - [x] Migraciones `0000`–`0004` no editadas. `0005` y `0006` se mostraron y aplicaron con `npm run db:migrate` tras aprobación explícita.
 - [x] `npm run test:db` pasa 41/41: 15 de `tenant.test.ts`, 14 de `constraints.test.ts` y 12 de `rls.test.ts`. Cubren: cita nace `confirmada` y `pendiente` se rechaza; snapshot inmutable; solapamientos del mismo profesional (`23P01`), adyacentes/otro profesional/cancelada permitidos y reprogramación por `UPDATE`; solapamientos de `working_hours`; FKs compuestas entre negocios (`23503`); teléfono duplicado en el mismo negocio (`23505`) y formato E.164; unicidad de recordatorios y tokens; idempotencia de webhooks; RLS activa e inventario exacto de políticas/privilegios; aislamiento de lectura y escritura owner/staff frente a otro negocio; `EXPLAIN` con volumen representativo usando `appointments_member_id_inicio_idx`.
 - [x] `npm run lint`, `npm run typecheck`, `npm run test` (4/4), `npm run build` y `npm run format:check` en verde. Diseño y decisiones en `docs/FASE-3-DISEÑO.md`; `AGENTS.md` registra el helper de staff.
-- [ ] Fase 4 y posteriores no iniciadas; requieren confirmación expresa.
+- [ ] Al cerrar la Fase 3, la Fase 4 y posteriores no estaban iniciadas; la Fase 4 se ejecutó después con confirmación expresa.
 
 ### Fase 4 — Autenticación, onboarding y shell del panel
 
@@ -160,6 +160,20 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 - **Dependencias a instalar:** `@supabase/supabase-js`, `@supabase/ssr`, `zod`, `react-hook-form`, `@hookform/resolvers`, componentes shadcn necesarios y `@playwright/test` (desarrollo) con Chromium. RPC/transacción para crear negocio + miembro dueño.
 - **Cómo verificar:** unitarias de slug y validaciones; `npm run test:e2e` registra un dueño, crea negocio, recarga y sigue autenticado, cierra sesión y no entra al panel; un usuario sin negocio es redirigido a onboarding; el negocio creado solo es visible para su dueño; Google OAuth se prueba manualmente en desarrollo si está configurado.
 - **Qué queda fuera:** CRUD de servicios, equipo, horarios, reservas y recuperación de contraseña más allá del flujo estándar de Supabase.
+
+#### Verificación de la Fase 4 · 19 de diciembre de 2026
+
+- [x] Dependencias instaladas con versión exacta y `--save-exact`: `@supabase/supabase-js`, `@supabase/ssr`, `zod`, `react-hook-form`, `@hookform/resolvers`, `@playwright/test` (desarrollo) y componentes shadcn `alert`, `card`, `input`, `label` y `sheet`; Chromium instalado para Playwright.
+- [x] Clientes de Supabase: `src/lib/supabase/{config,client,server}.ts`; `src/proxy.ts` (equivalente a middleware en Next.js 16) refresca la sesión y redirige lo básico; cada página y acción protegida valida sesión y membresía en servidor con `getUser()` y `conUsuario` (sin `service_role`).
+- [x] Rutas y acciones: `/login`, `/registro`, `/auth/callback`, `/onboarding`, layout protegido `(dashboard)`, `/agenda` y placeholders de `clientes`, `servicios`, `equipo`, `reportes` y `ajustes`; `src/features/auth/*` y `src/features/negocio/*` con React Hook Form + Zod y errores tipados.
+- [x] `src/config/slugs.ts` (lista única de slugs reservados y normalización), `src/lib/validaciones.ts` (esquemas de registro, inicio de sesión, negocio y `rutaInternaSegura`) y `src/lib/db/errores.ts` (`leerErrorBd` prioriza el error real de Postgres sobre el envoltorio de Drizzle).
+- [x] Migración `0007_crear_negocio_inicial.sql`: RPC `SECURITY DEFINER` con `search_path = ''` y `EXECUTE` solo para `authenticated`; crea negocio + miembro dueño + suscripción Gratis en una transacción, con validaciones de nombre/slug y errores `P0001`/`22023`/`28000`. Migración `0008_bloqueo_alta_negocio.sql`: advisory lock por usuario para serializar altas concurrentes sin cambiar firma ni privilegios. `members.estado_invitacion` del dueño queda en su valor por defecto pendiente para la Fase 6.
+- [x] `GOOGLE_AUTH_ENABLED` es bandera de servidor en `.env.example`; el botón de Google solo se muestra con `true`. Google OAuth no está habilitado en `turnoya-dev`, así que la prueba manual queda pendiente hasta configurarlo.
+- [x] `tests/unit/validaciones.test.ts` y `tests/unit/errores.test.ts`: `npm run test` pasa 15/15 en 4 archivos.
+- [x] `tests/integration/onboarding.test.ts`: `npm run test:db` pasa 52/52 en 4 archivos, incluidos 11 casos nuevos de alta atómica, aislamiento dueño A/B, rechazo de segundo negocio, rollback por slug duplicado, privilegios, entradas inválidas y prueba de concurrencia con dos conexiones de runtime.
+- [x] `playwright.config.ts`, `tests/e2e/soporte.ts` y `tests/e2e/autenticacion-onboarding.spec.ts`: `npm run test:e2e` pasa 2/2 a 360×800 (onboarding, recarga con sesión, navegación móvil sin scroll horizontal, cierre de sesión y bloqueo del panel; usuario sin negocio redirigido a onboarding). Los usuarios E2E se siembran por SQL en la base de desarrollo con `MIGRATION_DATABASE_URL` porque la confirmación de correo y el límite del SMTP integrado de Supabase impiden depender del registro con correo real; el envío real de confirmación queda pendiente de definir configuración para CI/staging.
+- [x] `npm run lint`, `npm run typecheck`, `npm run build`, `npm run format:check`, `npm run test`, `npm run test:db` y `npm run test:e2e` en verde. Diseño y decisiones en `docs/FASE-4-DISEÑO.md`.
+- [ ] Fase 5 y posteriores no iniciadas; requieren confirmación expresa.
 
 ### Fase 5 — Servicios
 

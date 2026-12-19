@@ -1,8 +1,10 @@
 # TurnoYa
 
 Agenda de citas y recordatorios para negocios de servicios en Colombia.
-La Fase 1 incluye la página base en español y las herramientas de desarrollo.
-La página funciona sin credenciales, red externa ni conexión a PostgreSQL.
+
+Las fases 1 a 4 incluyen la base del proyecto, la base de datos con RLS estricta y el
+acceso de dueños con registro, inicio de sesión, onboarding y shell protegido del panel.
+La página pública y las funcionalidades de agenda llegan en fases posteriores.
 
 ## Desarrollo local
 
@@ -15,28 +17,38 @@ npm run dev
 ```
 
 Abre [localhost:3000](http://localhost:3000). El diseño se verifica desde
-360 px de ancho.
+360 px de ancho. El acceso, onboarding y panel requieren `.env.local` con las
+variables de Supabase y la base migrada (`npm run db:migrate`).
 
 ## Comandos
 
-| Comando                | Función                                                          |
-| ---------------------- | ---------------------------------------------------------------- |
-| `npm run dev`          | Inicia Next.js en desarrollo.                                    |
-| `npm run lint`         | Revisa el código con ESLint.                                     |
-| `npm run typecheck`    | Genera los tipos de rutas de Next.js y comprueba TypeScript.     |
-| `npm test`             | Ejecuta las pruebas unitarias una vez, sin red ni base de datos. |
-| `npm run test:watch`   | Repite las pruebas al cambiar archivos.                          |
-| `npm run format`       | Aplica Prettier.                                                 |
-| `npm run format:check` | Comprueba el formato sin escribir archivos.                      |
-| `npm run build`        | Genera la compilación de producción.                             |
-| `npm start`            | Sirve la compilación de producción.                              |
+| Comando                | Función                                                                  |
+| ---------------------- | ------------------------------------------------------------------------ |
+| `npm run dev`          | Inicia Next.js en desarrollo.                                            |
+| `npm run lint`         | Revisa el código con ESLint.                                             |
+| `npm run typecheck`    | Genera los tipos de rutas de Next.js y comprueba TypeScript.             |
+| `npm test`             | Ejecuta las pruebas unitarias una vez, sin red ni base de datos.         |
+| `npm run test:watch`   | Repite las pruebas al cambiar archivos.                                  |
+| `npm run test:db`      | Ejecuta las pruebas de integración contra la base de desarrollo.         |
+| `npm run test:e2e`     | Ejecuta Playwright en móvil (360×800); levanta `next dev` si hace falta. |
+| `npm run format`       | Aplica Prettier.                                                         |
+| `npm run format:check` | Comprueba el formato sin escribir archivos.                              |
+| `npm run build`        | Genera la compilación de producción.                                     |
+| `npm start`            | Sirve la compilación de producción.                                      |
+
+Las pruebas de integración y E2E usan la base de desarrollo configurada en
+`.env.local`; nunca producción. La E2E siembra usuarios de Auth por SQL con
+`MIGRATION_DATABASE_URL` porque la confirmación de correo está activa y no se
+envían correos reales en pruebas.
 
 ## Estructura
 
 - `src/app/` contiene las rutas, el diseño raíz y los estilos de Tailwind.
-- `src/components/ui/` queda reservado para los componentes de shadcn/ui.
+- `src/app/(auth)/` agrupa login y registro; `src/app/onboarding/` el alta del negocio; `src/app/(dashboard)/` el panel protegido y `src/app/auth/callback/` el callback de Auth.
+- `src/components/ui/` queda reservado para los componentes de shadcn/ui; `src/components/layout/` contiene la navegación del panel.
 - `src/config/`, `src/features/` y `src/lib/` separan configuración, módulos de producto y utilidades.
-- `tests/unit/` contiene pruebas de Vitest. La prueba inicial renderiza la página en el servidor.
+- `src/proxy.ts` refresca la sesión de Supabase (equivalente a middleware en Next.js 16).
+- `tests/unit/`, `tests/integration/` y `tests/e2e/` contienen Vitest, integración con base de desarrollo y Playwright.
 
 ## Entorno
 
@@ -44,10 +56,11 @@ Abre [localhost:3000](http://localhost:3000). El diseño se verifica desde
 `.env.local`, excluido de Git. Verifica la exclusión con
 `git check-ignore -v .env.local` antes de escribir valores locales.
 Solo la URL pública y la clave publicable de Supabase usan el prefijo
-`NEXT_PUBLIC_`. Las credenciales de administración y las conexiones de
-base de datos son exclusivas del servidor.
+`NEXT_PUBLIC_`. Las credenciales de administración, las conexiones de base de
+datos y las banderas de servidor (como `GOOGLE_AUTH_ENABLED`) son exclusivas
+del servidor.
 
-Las migraciones, los roles, las pruebas de aislamiento y los scripts de
-base de datos se incorporarán en la Fase 2. Consulta
-[el plan](PLAN-IMPLEMENTACION.md) y [las reglas del proyecto](AGENTS.md)
+Las migraciones viven en `supabase/migrations/` y se aplican solo a desarrollo
+con `npm run db:migrate`. Consulta [el plan](PLAN-IMPLEMENTACION.md),
+[las reglas del proyecto](AGENTS.md) y los documentos de diseño en `docs/`
 antes de empezar una fase.
