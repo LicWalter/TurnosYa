@@ -1,13 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
+  diaSemanaBogota,
+  diferenciaDiasFechaLocal,
   esFechaHoraLocalValida,
+  esFechaLocalValida,
   esHoraLocalValida,
   fechaHoraLocalBogotaAUtc,
+  fechaLocalBogota,
+  fechaLocalHoraBogotaAUtc,
   fechaUtcAInputLocalBogota,
   formatearFechaHoraBogota,
   formatearRangoHorarioBogota,
+  horaLocalAMinutos,
   horaLocalDesdeBd,
+  minutosAHoraLocal,
   OFFSET_BOGOTA_MINUTOS,
+  sumarDiasFechaLocal,
 } from "@/lib/fechas";
 
 describe("fechas y horas locales de Colombia (America/Bogota)", () => {
@@ -99,5 +107,67 @@ describe("fechas y horas locales de Colombia (America/Bogota)", () => {
     expect(formatearRangoHorarioBogota(new Date(Number.NaN), new Date())).toBe(
       "",
     );
+  });
+});
+
+describe("fechas locales y minutos para disponibilidad", () => {
+  it("valida fechas locales AAAA-MM-DD", () => {
+    expect(esFechaLocalValida("2026-12-21")).toBe(true);
+    expect(esFechaLocalValida("2024-02-29")).toBe(true);
+    for (const invalida of [
+      "",
+      "2026-2-1",
+      "2026-02-29",
+      "2026-13-01",
+      "2026-00-10",
+      "2026-12-00",
+      "2026-12-32",
+      "21/12/2026",
+    ]) {
+      expect(esFechaLocalValida(invalida), invalida).toBe(false);
+    }
+  });
+
+  it("obtiene la fecha y el día de la semana en Bogotá", () => {
+    // 2026-12-21T02:00Z es 2026-12-20T21:00 en Bogotá (domingo).
+    expect(fechaLocalBogota(new Date("2026-12-21T02:00:00.000Z"))).toBe(
+      "2026-12-20",
+    );
+    expect(diaSemanaBogota(new Date("2026-12-21T02:00:00.000Z"))).toBe(0);
+    expect(diaSemanaBogota(new Date("2026-12-21T14:00:00.000Z"))).toBe(1);
+    expect(fechaLocalBogota(new Date(Number.NaN))).toBe("");
+    expect(diaSemanaBogota(new Date(Number.NaN))).toBe(-1);
+  });
+
+  it("suma días y calcula diferencias sin depender del navegador", () => {
+    expect(sumarDiasFechaLocal("2026-12-31", 1)).toBe("2027-01-01");
+    expect(sumarDiasFechaLocal("2024-02-28", 1)).toBe("2024-02-29");
+    expect(sumarDiasFechaLocal("2024-03-01", -1)).toBe("2024-02-29");
+    expect(sumarDiasFechaLocal("2026-12-21", 60)).toBe("2027-02-19");
+    expect(diferenciaDiasFechaLocal("2026-12-31", "2027-01-01")).toBe(1);
+    expect(diferenciaDiasFechaLocal("2027-01-01", "2026-12-31")).toBe(-1);
+    expect(diferenciaDiasFechaLocal("2026-12-21", "2026-12-21")).toBe(0);
+    expect(sumarDiasFechaLocal("2026-02-29", 1)).toBeNull();
+    expect(diferenciaDiasFechaLocal("", "2026-12-21")).toBeNull();
+  });
+
+  it("convierte entre HH:MM y minutos desde la medianoche", () => {
+    expect(horaLocalAMinutos("00:00")).toBe(0);
+    expect(horaLocalAMinutos("09:05")).toBe(545);
+    expect(horaLocalAMinutos("23:59")).toBe(1439);
+    expect(horaLocalAMinutos("24:00")).toBeNull();
+    expect(minutosAHoraLocal(0)).toBe("00:00");
+    expect(minutosAHoraLocal(545)).toBe("09:05");
+    expect(minutosAHoraLocal(1439)).toBe("23:59");
+    expect(minutosAHoraLocal(1440)).toBeNull();
+    expect(minutosAHoraLocal(-1)).toBeNull();
+  });
+
+  it("construye instantes UTC desde fecha y hora local", () => {
+    expect(fechaLocalHoraBogotaAUtc("2026-12-31", "23:30")?.toISOString()).toBe(
+      "2027-01-01T04:30:00.000Z",
+    );
+    expect(fechaLocalHoraBogotaAUtc("2026-12-31", "24:00")).toBeNull();
+    expect(fechaLocalHoraBogotaAUtc("2026-02-29", "09:00")).toBeNull();
   });
 });

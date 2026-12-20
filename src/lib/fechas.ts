@@ -11,8 +11,10 @@
 export const OFFSET_BOGOTA_MINUTOS = -300;
 
 const PATRON_HORA = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const PATRON_FECHA_LOCAL = /^(\d{4})-(\d{2})-(\d{2})$/;
 const PATRON_FECHA_HORA_LOCAL =
   /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d)$/;
+const MS_POR_DIA = 86_400_000;
 
 function esBisiesto(anio: number): boolean {
   return (anio % 4 === 0 && anio % 100 !== 0) || anio % 400 === 0;
@@ -135,4 +137,117 @@ export function formatearRangoHorarioBogota(inicio: Date, fin: Date): string {
     return `${inicioPartes.fecha}, ${inicioPartes.hora} a ${finPartes.hora}`;
   }
   return `${inicioPartes.fecha}, ${inicioPartes.hora} a ${finPartes.fecha}, ${finPartes.hora}`;
+}
+
+/** `true` si `valor` es una fecha local válida en formato `YYYY-MM-DD`. */
+export function esFechaLocalValida(valor: string): boolean {
+  const coincidencia = PATRON_FECHA_LOCAL.exec(valor);
+  if (!coincidencia) {
+    return false;
+  }
+  const anio = Number(coincidencia[1]);
+  const mes = Number(coincidencia[2]);
+  const dia = Number(coincidencia[3]);
+  if (anio < 1 || mes < 1 || mes > 12) {
+    return false;
+  }
+  return dia >= 1 && dia <= diasDelMes(anio, mes);
+}
+
+/** Fecha local de Colombia (`YYYY-MM-DD`) del instante UTC indicado. */
+export function fechaLocalBogota(fecha: Date): string {
+  if (Number.isNaN(fecha.getTime())) {
+    return "";
+  }
+  return new Date(fecha.getTime() + OFFSET_BOGOTA_MINUTOS * 60_000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+/**
+ * Día de la semana de un instante UTC en hora de Colombia, con la convención
+ * de PostgreSQL: 0 = domingo, 1 = lunes, …, 6 = sábado.
+ */
+export function diaSemanaBogota(fecha: Date): number {
+  if (Number.isNaN(fecha.getTime())) {
+    return -1;
+  }
+  return new Date(fecha.getTime() + OFFSET_BOGOTA_MINUTOS * 60_000).getUTCDay();
+}
+
+function partesFechaLocal(
+  fechaLocal: string,
+): { anio: number; mes: number; dia: number } | null {
+  const coincidencia = PATRON_FECHA_LOCAL.exec(fechaLocal);
+  if (!coincidencia || !esFechaLocalValida(fechaLocal)) {
+    return null;
+  }
+  return {
+    anio: Number(coincidencia[1]),
+    mes: Number(coincidencia[2]),
+    dia: Number(coincidencia[3]),
+  };
+}
+
+/** Suma (o resta) días de calendario a una fecha local `YYYY-MM-DD`. */
+export function sumarDiasFechaLocal(
+  fechaLocal: string,
+  dias: number,
+): string | null {
+  const partes = partesFechaLocal(fechaLocal);
+  if (!partes || !Number.isInteger(dias)) {
+    return null;
+  }
+  const fecha = new Date(
+    Date.UTC(partes.anio, partes.mes - 1, partes.dia + dias),
+  );
+  return fecha.toISOString().slice(0, 10);
+}
+
+/** Diferencia en días de calendario entre dos fechas locales `YYYY-MM-DD`. */
+export function diferenciaDiasFechaLocal(
+  desde: string,
+  hasta: string,
+): number | null {
+  const inicio = partesFechaLocal(desde);
+  const fin = partesFechaLocal(hasta);
+  if (!inicio || !fin) {
+    return null;
+  }
+  const inicioMs = Date.UTC(inicio.anio, inicio.mes - 1, inicio.dia);
+  const finMs = Date.UTC(fin.anio, fin.mes - 1, fin.dia);
+  return Math.round((finMs - inicioMs) / MS_POR_DIA);
+}
+
+/** Convierte `HH:MM` a minutos desde la medianoche local, o `null`. */
+export function horaLocalAMinutos(hora: string): number | null {
+  if (!esHoraLocalValida(hora)) {
+    return null;
+  }
+  const [horas, minutos] = hora.split(":").map(Number);
+  return horas * 60 + minutos;
+}
+
+/** Convierte minutos desde la medianoche local a `HH:MM` (0–1439). */
+export function minutosAHoraLocal(minutos: number): string | null {
+  if (!Number.isInteger(minutos) || minutos < 0 || minutos > 1439) {
+    return null;
+  }
+  const horas = String(Math.floor(minutos / 60)).padStart(2, "0");
+  const resto = String(minutos % 60).padStart(2, "0");
+  return `${horas}:${resto}`;
+}
+
+/**
+ * Instante UTC de una fecha y hora local de Colombia, o `null` si la fecha u
+ * hora no son válidas.
+ */
+export function fechaLocalHoraBogotaAUtc(
+  fechaLocal: string,
+  hora: string,
+): Date | null {
+  if (!esFechaLocalValida(fechaLocal) || !esHoraLocalValida(hora)) {
+    return null;
+  }
+  return fechaHoraLocalBogotaAUtc(`${fechaLocal}T${hora}`);
 }
