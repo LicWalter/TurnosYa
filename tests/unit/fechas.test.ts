@@ -10,6 +10,7 @@ import {
   fechaLocalHoraBogotaAUtc,
   fechaUtcAInputLocalBogota,
   formatearFechaHoraBogota,
+  formatearFechaLocalLegible,
   formatearRangoHorarioBogota,
   horaLocalAMinutos,
   horaLocalDesdeBd,
@@ -169,5 +170,15 @@ describe("fechas locales y minutos para disponibilidad", () => {
     );
     expect(fechaLocalHoraBogotaAUtc("2026-12-31", "24:00")).toBeNull();
     expect(fechaLocalHoraBogotaAUtc("2026-02-29", "09:00")).toBeNull();
+  });
+
+  it("formatea una fecha local legible en español", () => {
+    expect(formatearFechaLocalLegible("2026-12-21")).toBe(
+      "lunes, 21 de diciembre",
+    );
+    expect(formatearFechaLocalLegible("2027-01-01")).toBe(
+      "viernes, 1 de enero",
+    );
+    expect(formatearFechaLocalLegible("2026-02-29")).toBe("");
   });
 });

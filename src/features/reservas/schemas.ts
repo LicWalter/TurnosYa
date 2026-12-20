@@ -37,7 +37,7 @@ export const esquemaConsultaDisponibilidad = z
       });
       return;
     }
-    if (diferencia >= MAX_DIAS_CONSULTA_DISPONIBILIDAD) {
+    if (diferencia > MAX_DIAS_CONSULTA_DISPONIBILIDAD) {
       contexto.addIssue({
         code: "custom",
         message: `Puedes consultar como máximo ${MAX_DIAS_CONSULTA_DISPONIBILIDAD} días.`,

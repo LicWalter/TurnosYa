@@ -181,6 +181,78 @@ export async function limpiarDatosE2E(
   `;
 }
 
+/**
+ * Siembra un negocio reservable para pruebas públicas: dueño aceptado, un
+ * servicio activo, un profesional que lo atiende y horario todos los días de
+ * 09:00 a 12:00 (hora local de Colombia). También crea un cliente con datos
+ * reconocibles para comprobar que no se filtran en las respuestas públicas.
+ */
+export async function sembrarNegocioReservableE2E(datos: {
+  userId: string;
+  nombreNegocio: string;
+  slug: string;
+  nombreProfesional: string;
+  nombreServicio: string;
+  duracionMin?: number;
+}): Promise<{ businessId: string; serviceId: string; memberId: string }> {
+  const sql = obtenerSqlMigracion();
+  const businessId = randomUUID();
+  const memberId = randomUUID();
+  const serviceId = randomUUID();
+  const duracionMin = datos.duracionMin ?? 30;
+
+  await sql.begin(async (tx) => {
+    await tx`
+      insert into public.businesses (id, nombre, slug)
+      values (${businessId}::uuid, ${datos.nombreNegocio}, ${datos.slug})
+    `;
+    await tx`
+      insert into public.members (
+        id, business_id, user_id, rol, nombre, activo, es_atendible,
+        estado_invitacion
+      )
+      values (
+        ${memberId}::uuid, ${businessId}::uuid, ${datos.userId}::uuid,
+        'owner', ${datos.nombreProfesional}, true, true, 'aceptada'
+      )
+    `;
+    await tx`
+      insert into public.services (
+        id, business_id, nombre, duracion_min, precio_centavos, activo
+      )
+      values (
+        ${serviceId}::uuid, ${businessId}::uuid, ${datos.nombreServicio},
+        ${duracionMin}, 5000000, true
+      )
+    `;
+    await tx`
+      insert into public.member_services (business_id, member_id, service_id)
+      values (
+        ${businessId}::uuid, ${memberId}::uuid, ${serviceId}::uuid
+      )
+    `;
+    for (let diaSemana = 0; diaSemana <= 6; diaSemana += 1) {
+      await tx`
+        insert into public.working_hours (
+          business_id, member_id, dia_semana, hora_inicio, hora_fin
+        )
+        values (
+          ${businessId}::uuid, ${memberId}::uuid, ${diaSemana},
+          '09:00', '12:00'
+        )
+      `;
+    }
+    await tx`
+      insert into public.customers (business_id, nombre, telefono)
+      values (
+        ${businessId}::uuid, 'Cliente Secreto E2E', '+573009998877'
+      )
+    `;
+  });
+
+  return { businessId, serviceId, memberId };
+}
+
 export async function cerrarConexionE2E(): Promise<void> {
   if (sqlMigracion) {
     await sqlMigracion.end();

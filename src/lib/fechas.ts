@@ -154,6 +154,27 @@ export function esFechaLocalValida(valor: string): boolean {
   return dia >= 1 && dia <= diasDelMes(anio, mes);
 }
 
+/**
+ * Texto legible en español para una fecha local `YYYY-MM-DD`: por ejemplo
+ * «lunes, 21 de diciembre». Se interpreta al mediodía UTC para no depender de
+ * la zona horaria del navegador.
+ */
+export function formatearFechaLocalLegible(fechaLocal: string): string {
+  const partes = partesFechaLocal(fechaLocal);
+  if (!partes) {
+    return "";
+  }
+  const fecha = new Date(
+    Date.UTC(partes.anio, partes.mes - 1, partes.dia, 12, 0, 0),
+  );
+  return new Intl.DateTimeFormat("es-CO", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(fecha);
+}
+
 /** Fecha local de Colombia (`YYYY-MM-DD`) del instante UTC indicado. */
 export function fechaLocalBogota(fecha: Date): string {
   if (Number.isNaN(fecha.getTime())) {

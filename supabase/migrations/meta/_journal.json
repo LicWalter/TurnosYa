@@ -85,6 +85,20 @@
       "when": 1797721200000,
       "tag": "0011_equipo_bloqueos_y_limite",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797747542041,
+      "tag": "0012_publico_lectura",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797747870294,
+      "tag": "0013_publico_permisos",
+      "breakpoints": true
     }
   ]
 }
