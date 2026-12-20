@@ -260,6 +260,15 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 - **Cómo verificar:** E2E a 360×800 recorre servicio → profesional → día → hora → resumen sin iniciar sesión; respuestas de disponibilidad no contienen nombres, teléfonos ni IDs de clientes; un slug reservado o inexistente devuelve 404; `anon` no puede consultar tablas directamente; la disponibilidad coincide con el motor para un conjunto de datos fijo.
 - **Qué queda fuera:** confirmar reserva, límite de intentos, calendario y notificaciones.
 
+#### Verificación de la Fase 9 · 20 de diciembre de 2026
+
+- [x] `src/app/(publico)/[slug]/page.tsx` muestra el negocio y sus servicios activos; `src/app/(publico)/[slug]/reservar/page.tsx` y `src/features/reservas/components/ReservaWizard.tsx` implementan el wizard móvil servicio → profesional → día → hora → resumen sin crear la cita.
+- [x] `src/features/reservas/hooks/useDisponibilidad.ts`, `src/components/providers/QueryProvider.tsx` (con `@tanstack/react-query@5.108.9` fijado exacto) y `src/app/api/publico/[slug]/disponibilidad/route.ts` + `/api/publico/[slug]/route.ts` conectan la lectura pública con el motor.
+- [x] Migraciones `0012_publico_lectura.sql` (`negocio_publico`, `disponibilidad_publica` `SECURITY DEFINER` con `search_path` fijo y `EXECUTE` solo `anon`) y `0013_publico_permisos.sql` (`USAGE` del esquema para `anon`); las tablas siguen cerradas a `anon`.
+- [x] E2E a 360×800 recorre servicio → profesional → día → hora → resumen sin iniciar sesión; la respuesta de disponibilidad no contiene nombres, teléfonos ni IDs de clientes; slugs reservados o inexistentes devuelven 404; `anon` no consulta tablas; la disponibilidad coincide con el motor en `tests/integration/publico.test.ts`.
+- [x] `npm run lint`, `npm run typecheck`, `npm run test`, `npm run test:db`, `npm run test:e2e`, `npm run build` y `npm run format:check` en verde. Diseño en `docs/FASE-9-DISEÑO.md`.
+- [ ] Fase 10 y posteriores no iniciadas; requieren confirmación expresa.
+
 ### Fase 10 — Reserva transaccional, límite de intentos y confirmación
 
 - **Objetivo:** crear la cita de forma atómica y segura, con cupo de plan, protección contra dobles reservas y confirmación en pantalla.
