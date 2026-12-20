@@ -193,7 +193,7 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 - [x] `tests/e2e/servicios.spec.ts`: `npm run test:e2e` pasa 3/3 en 3 archivos; a 360×800 crea, valida, edita, desactiva, recarga con persistencia y verifica cero scroll horizontal. `tests/e2e/soporte.ts` limpia tablas dependientes antes de borrar negocios.
 - [x] `npm run lint`, `npm run typecheck`, `npm run test`, `npm run test:db`, `npm run test:e2e`, `npm run build` y `npm run format:check` en verde. Diseño y decisiones en `docs/FASE-5-DISEÑO.md`.
 - [ ] El filtro de servicios inactivos para reservar se comprobará cuando exista la página/funciones públicas (Fases 9/10); en el panel los inactivos siguen listados para poder reactivarlos.
-- [ ] Fase 6 y posteriores no iniciadas; requieren confirmación expresa.
+- [ ] Fase 7 y posteriores no iniciadas; requieren confirmación expresa.
 
 ### Fase 6 — Equipo, invitaciones y roles
 
@@ -202,6 +202,18 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 - **Dependencias a instalar:** ninguna nueva; las invitaciones usan Supabase Auth Admin y el correo integrado de Supabase. Configurar plantillas y URL de redirección.
 - **Cómo verificar:** unitarias de límite de profesionales (Gratis 1, Básico 2, Pro 8; solo activos y atendibles); integración de que `staff` no puede leer clientes, reportes, configuración ni agenda ajena; E2E o prueba manual de invitar un correo de prueba, aceptar y entrar como staff; no se puede superar el límite aunque se llame la acción directamente.
 - **Qué queda fuera:** horarios, bloqueos, disponibilidad y notificaciones push.
+
+#### Verificación de la Fase 6 · 19 de diciembre de 2026
+
+- [x] Esquema y RLS: migraciones `0009` (Drizzle: `members.correo`, `estado_invitacion`, checks de coherencia de invitaciones y unicidad por negocio), `0010` y `0011` (SQL: `private.limite_profesionales_plan`, `public.listar_invitaciones_pendientes`, `public.aceptar_invitacion` con locks ordenados usuario → negocio, `crear_negocio_inicial` con correo del dueño, `DELETE` solo de invitaciones pendientes por el dueño). Aplicadas a `turnoya-dev`.
+- [x] `src/features/suscripcion/derechos.ts` (límites Gratis 1, Básico 2, Pro 8; profesional = miembro con `user_id`, aceptado, activo y atendible), `src/features/equipo/{schemas,types,repositorio,queries,actions}.ts` y componentes de gestión, aceptación y vista de solo lectura del `staff`.
+- [x] `src/lib/supabase/admin.ts` (solo servidor) usa `SUPABASE_SERVICE_ROLE_KEY` únicamente para invitar en Auth; `INVITACIONES_MODO_PRUEBA=true` evita llamadas a Auth y correos reales en tests/desarrollo. `/auth/confirm` valida `token_hash`/`code` y `/aceptar-invitacion` acepta también enlaces con tokens en el fragmento.
+- [x] `tests/unit/equipo.test.ts`: `npm run test` pasa 32/32 en 6 archivos; cubre límites por plan, cálculo de profesionales activos y validaciones Zod de invitación, actualización, cancelación y aceptación.
+- [x] `tests/integration/equipo.test.ts`: `npm run test:db` pasa 68/68 en 6 archivos; cubre límites (también al llamar al repositorio directamente), aislamiento de `staff` y entre negocios, RLS, RPC de invitaciones, aceptación concurrente, privilegios `SECURITY DEFINER` y restricciones de `members`.
+- [x] `tests/e2e/equipo.spec.ts`: `npm run test:e2e` pasa 4/4 en 4 archivos; a 360×800 la dueña libera el cupo Gratis, invita, la invitada acepta y entra como staff en solo lectura, y luego ve el servicio asignado.
+- [x] `npm run lint`, `npm run typecheck`, `npm run test`, `npm run test:db`, `npm run test:e2e`, `npm run build` y `npm run format:check` en verde. Diseño y decisiones en `docs/FASE-6-DISEÑO.md`.
+- [ ] Configurar `SUPABASE_SERVICE_ROLE_KEY`, la plantilla de correo de invitación y las `Redirect URLs` en Supabase para probar el envío real con Auth Admin (no se enviaron correos reales en la fase).
+- [ ] El filtro de servicios inactivos para reservar sigue pendiente para las Fases 9/10; los pendientes de Google OAuth y correo/Auth para CI/staging continúan vigentes.
 
 ### Fase 7 — Horarios de atención y bloqueos
 
