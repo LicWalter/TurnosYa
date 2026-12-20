@@ -223,6 +223,18 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 - **Cómo verificar:** unitarias de validación (hora inicio < fin, sin tramos solapados, día 0-6); E2E configura dos tramos en un día, agrega un bloqueo y lo elimina; solapamientos rechazados en servidor; un profesional no puede editar horarios ajenos; horas se guardan como hora local y los bloqueos como instantes UTC.
 - **Qué queda fuera:** cálculo de huecos disponibles y reserva.
 
+#### Verificación de la Fase 7 · 20 de diciembre de 2026
+
+- [x] Sin migraciones nuevas: `working_hours` y `time_off` ya tenían en `0005`/`0006` los checks (`dia_semana` 0–6, `hora_inicio < hora_fin`, `inicio < fin`), FK compuestas a `members ON DELETE CASCADE`, la exclusión `working_hours_sin_solapamiento_excl` (`23P01`) y RLS (dueño lee/gestiona todo su negocio; `staff` solo lee filas propias; escrituras del `staff`, `anon` y `app_runtime` sin acceso).
+- [x] `src/features/horarios/{schemas,types,dias,repositorio,queries,actions}.ts`: validación Zod de días 0–6, horas `HH:MM` (`horaInicio < horaFin`), solapamientos y bloqueos (`fin > inicio`, motivo hasta 120 caracteres); CRUD con Drizzle bajo RLS, `requerirContextoNegocio` y `conUsuario`; solo el dueño escribe; `23P01` se traduce a aviso de solapamiento. `src/lib/fechas.ts` convierte explícitamente con UTC-5 fijo (`America/Bogota`) sin librerías de fechas ni zona del navegador: `working_hours` en `time` local y `time_off` en `timestamptz` UTC.
+- [x] Página `src/app/(dashboard)/equipo/[memberId]/horarios/page.tsx` con `<Suspense>` y `params: Promise`, componentes `GestionHorarios`, `TramoFormulario` y `BloqueoFormulario` con React Hook Form + Zod, hojas inferiores `Sheet` y avisos `Alert`; enlaces desde `GestionEquipo` y `VistaEquipoStaff` (staff en solo lectura). Sin librerías nuevas ni componentes shadcn adicionales.
+- [x] `tests/unit/fechas.test.ts` y `tests/unit/horarios.test.ts`: `npm run test` en verde; cubren validaciones de horas/fechas, conversión local ↔ UTC, días 0–6, rango de tramos, solapamientos (adyacentes y días distintos permitidos), motivo y UUID.
+- [x] `tests/integration/horarios.test.ts`: `npm run test:db` en verde; cubren varios tramos por día, solapamiento rechazado con `23P01`, checks `23514`, persistencia local de horas y UTC de bloqueos, lectura/escritura del `staff` restringida por RLS, aislamiento entre negocios y `anon` sin acceso.
+- [x] `tests/e2e/horarios.spec.ts` (y ampliación de `tests/e2e/equipo.spec.ts`): `npm run test:e2e` en verde a 360×800; el dueño agrega dos tramos al lunes, el servidor rechaza un tercero solapado, agrega un bloqueo, verifica hora local, persiste tras recargar y lo elimina; el `staff` ve sus horarios en solo lectura sin scroll horizontal.
+- [x] `npm run lint`, `npm run typecheck`, `npm run test`, `npm run test:db`, `npm run test:e2e`, `npm run build` y `npm run format:check` en verde. Diseño y decisiones en `docs/FASE-7-DISEÑO.md`.
+- [ ] `time_off` no tiene restricción de solapamiento porque el plan/documento no la define; no se inventó. Pendientes heredados (invitación real con `SUPABASE_SERVICE_ROLE_KEY`, Google OAuth manual, correo/Auth para CI/staging y filtro de servicios inactivos en Fases 9/10) continúan vigentes.
+- [ ] Fase 8 y posteriores no iniciadas; requieren confirmación expresa.
+
 ### Fase 8 — Motor de disponibilidad
 
 - **Objetivo:** función pura y probada que calcula huecos reservables; capa de lectura que reúne los datos necesarios.
