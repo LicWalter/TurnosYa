@@ -222,6 +222,31 @@ test.describe("equipo, invitaciones y acceso como staff", () => {
     ).toHaveCount(0);
     await expect(await sinScrollHorizontal(page)).toBe(true);
 
+    // El staff solo ve en modo lectura sus propios horarios y bloqueos; los
+    // de la dueña le devuelven 404 y no puede editarlos.
+    await page
+      .getByTestId("equipo-staff")
+      .getByRole("link", { name: "Horarios y bloqueos" })
+      .click();
+    await expect(page).toHaveURL(/\/equipo\/[0-9a-f-]+\/horarios$/);
+    await expect(
+      page.getByRole("heading", { name: "Horarios y bloqueos" }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        "Solo el dueño del negocio puede agregar o eliminar horarios y bloqueos del equipo.",
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Agregar tramo" }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Agregar bloqueo" }),
+    ).toHaveCount(0);
+    await expect(await sinScrollHorizontal(page)).toBe(true);
+    await page.goto("/equipo");
+    await expect(page.getByTestId("equipo-staff")).toBeVisible();
+
     // En /servicios el staff tampoco tiene acciones de edición.
     await page.goto("/servicios");
     await expect(

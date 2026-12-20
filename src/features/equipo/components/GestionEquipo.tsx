@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, UserPlus } from "lucide-react";
+import Link from "next/link";
+import { Clock3, Pencil, UserPlus } from "lucide-react";
 import { cancelarInvitacion } from "@/features/equipo/actions";
 import type { MiembroEquipo, ResumenEquipo } from "@/features/equipo/types";
 import { InvitacionFormulario } from "./InvitacionFormulario";
 import { MiembroFormulario } from "./MiembroFormulario";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
   Sheet,
@@ -269,7 +270,17 @@ export function GestionEquipo({ resumenInicial }: GestionEquipoProps) {
                         </Button>
                       </div>
                     ) : (
-                      <div className="flex justify-end">
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <Link
+                          href={`/equipo/${miembro.id}/horarios`}
+                          className={cn(
+                            buttonVariants({ variant: "outline" }),
+                            "min-h-11 gap-1.5",
+                          )}
+                        >
+                          <Clock3 className="size-4" aria-hidden="true" />
+                          Horarios y bloqueos
+                        </Link>
                         <Button
                           type="button"
                           variant="outline"

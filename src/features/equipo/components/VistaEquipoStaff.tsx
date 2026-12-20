@@ -1,4 +1,7 @@
+import Link from "next/link";
+import { Clock3 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -7,6 +10,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import type { PerfilEquipoStaff } from "@/features/equipo/types";
+import { cn } from "@/lib/utils";
 
 interface VistaEquipoStaffProps {
   perfil: PerfilEquipoStaff;
@@ -56,7 +60,7 @@ export function VistaEquipoStaff({ perfil }: VistaEquipoStaffProps) {
             </div>
           </div>
         </CardHeader>
-        <CardContent className="grid gap-2 text-sm">
+        <CardContent className="grid gap-3 text-sm">
           <div className="flex flex-wrap gap-x-2">
             <span className="text-muted-foreground">Atiende citas:</span>
             <span>{miembro.esAtendible ? "Sí" : "No"}</span>
@@ -74,6 +78,18 @@ export function VistaEquipoStaff({ perfil }: VistaEquipoStaffProps) {
                     .join(", ")
                 : "Aún no tienes servicios asignados."}
             </span>
+          </div>
+          <div className="flex justify-end pt-1">
+            <Link
+              href={`/equipo/${miembro.id}/horarios`}
+              className={cn(
+                buttonVariants({ variant: "outline" }),
+                "min-h-11 gap-1.5",
+              )}
+            >
+              <Clock3 className="size-4" aria-hidden="true" />
+              Horarios y bloqueos
+            </Link>
           </div>
         </CardContent>
       </Card>
