@@ -243,6 +243,15 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 - **Cómo verificar:** `npm run test` con casos: primer y último hueco del día, servicio que no cabe, paso de 15 min, duración 30/45/60, dos tramos el mismo día, bloqueo total/parcial, cita adyacente, cita solapada, hora actual + antelación mínima, límite de 60 días, servicio no asignado a un profesional, profesional inactivo o no atendible, selección «cualquiera» con orden determinista por carga del día y desempate por id; fechas cerca de medianoche y cambio de mes en Bogotá.
 - **Qué queda fuera:** UI, endpoint público y persistencia de reservas.
 
+#### Verificación de la Fase 8 · 20 de diciembre de 2026
+
+- [x] `src/lib/fechas.ts` amplía la conversión explícita UTC-5 con fechas locales, día de la semana, suma/diferencia de días, minutos ↔ `HH:MM` y construcción de instantes UTC; sin librerías de fechas ni zona del navegador.
+- [x] `src/features/reservas/disponibilidad.ts`: motor puro con elegibilidad por estado, servicio asignado, tramos, bloqueos, citas no canceladas, paso, antelación, límite de 60 días y rangos semiabiertos; «cualquiera» elige por menor carga del día y desempata por id, sin duplicar horas.
+- [x] `src/features/reservas/schemas.ts` valida UUIDs, fechas, rango y máximo de 60 días; `src/features/reservas/queries.ts` reúne los datos bajo `requerirContextoNegocio` + `conUsuario`, deriva el negocio de la sesión y restringe al `staff` a su propia membresía.
+- [x] `tests/unit/fechas.test.ts` y `tests/unit/disponibilidad.test.ts` cubren todos los casos indicados; `npm run test` en verde.
+- [x] `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build` y `npm run format:check` en verde. Sin migraciones ni dependencias nuevas. Diseño en `docs/FASE-8-DISEÑO.md`.
+- [ ] Fase 9 y posteriores no iniciadas; requieren confirmación expresa.
+
 ### Fase 9 — Página pública de reservas: lectura y wizard
 
 - **Objetivo:** página pública por slug y wizard móvil por pasos que muestra servicios, profesional o «cualquiera», días y horas disponibles, sin crear aún la cita.
