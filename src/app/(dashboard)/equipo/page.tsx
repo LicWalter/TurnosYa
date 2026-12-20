@@ -1,16 +1,23 @@
 import { Suspense } from "react";
 import { CargandoSeccion } from "@/components/layout/EstadosCarga";
-import { PlaceholderSeccion } from "@/components/layout/PlaceholderSeccion";
 import { requerirContextoNegocio } from "@/features/negocio/queries";
+import {
+  obtenerPerfilEquipoStaff,
+  obtenerResumenEquipo,
+} from "@/features/equipo/queries";
+import { GestionEquipo } from "@/features/equipo/components/GestionEquipo";
+import { VistaEquipoStaff } from "@/features/equipo/components/VistaEquipoStaff";
 
 async function ContenidoEquipo() {
-  await requerirContextoNegocio();
-  return (
-    <PlaceholderSeccion
-      titulo="Equipo"
-      descripcion="Aquí invitarás a tu equipo y asignarás los servicios que atiende cada profesional."
-    />
-  );
+  const { contexto } = await requerirContextoNegocio();
+
+  if (contexto.rol === "staff") {
+    const perfil = await obtenerPerfilEquipoStaff();
+    return <VistaEquipoStaff perfil={perfil} />;
+  }
+
+  const resumen = await obtenerResumenEquipo();
+  return <GestionEquipo resumenInicial={resumen} />;
 }
 
 export default function EquipoPage() {

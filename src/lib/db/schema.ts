@@ -82,20 +82,38 @@ export const members = pgTable(
     // La FK hacia auth.users(id) se añade en una migración SQL personalizada
     // para no incluir el esquema de Supabase Auth en el esquema Drizzle.
     userId: uuid("user_id"),
+    // Correo de contacto del miembro, normalizado (minusculas, sin espacios).
+    // Vincula una invitacion pendiente con la cuenta de Auth al aceptarla.
+    correo: text("correo"),
     rol: text("rol").notNull().default("staff"),
     nombre: text("nombre").notNull(),
     foto: text("foto"),
     esAtendible: boolean("es_atendible").notNull().default(true),
     activo: boolean("activo").notNull().default(true),
-    estadoInvitacion: text("estado_invitacion").notNull().default("pendiente"),
+    estadoInvitacion: text("estado_invitacion").notNull().default("aceptada"),
     ...marcasDeTiempo(),
   },
   (t) => [
     check("members_rol_check", sql`${t.rol} IN ('owner', 'staff')`),
+    check(
+      "members_estado_invitacion_check",
+      sql`${t.estadoInvitacion} IN ('pendiente', 'aceptada')`,
+    ),
+    check(
+      "members_invitacion_pendiente_check",
+      sql`${t.estadoInvitacion} = 'aceptada' OR (${t.userId} IS NULL AND ${t.activo} = false)`,
+    ),
+    check(
+      "members_correo_formato_check",
+      sql`${t.correo} IS NULL OR (${t.correo} = lower(btrim(${t.correo})) AND char_length(${t.correo}) <= 254 AND ${t.correo} ~ '^[^@[:space:]]+@[^@[:space:]]+\\.[^@[:space:]]+$')`,
+    ),
     unique("members_id_business_id_unique").on(t.id, t.businessId),
     uniqueIndex("members_business_id_user_id_unique")
       .on(t.businessId, t.userId)
       .where(sql`${t.userId} IS NOT NULL`),
+    uniqueIndex("members_business_id_correo_unique")
+      .on(t.businessId, t.correo)
+      .where(sql`${t.correo} IS NOT NULL`),
     index("members_business_id_idx").on(t.businessId),
     index("members_user_id_idx").on(t.userId),
   ],

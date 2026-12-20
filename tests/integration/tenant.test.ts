@@ -310,6 +310,7 @@ describe("esquema, roles y privilegios", () => {
     expect(politicas.map((p) => `${p.tablename}.${p.policyname}`)).toEqual([
       "businesses.businesses_select_members",
       "businesses.businesses_update_owner",
+      "members.members_delete_owner_pending",
       "members.members_insert_owner",
       "members.members_select_owner_or_self",
       "members.members_update_owner",
@@ -323,6 +324,7 @@ describe("esquema, roles y privilegios", () => {
     ).toEqual({
       businesses_select_members: "SELECT",
       businesses_update_owner: "UPDATE",
+      members_delete_owner_pending: "DELETE",
       members_insert_owner: "INSERT",
       members_select_owner_or_self: "SELECT",
       members_update_owner: "UPDATE",
@@ -346,6 +348,9 @@ describe("esquema, roles y privilegios", () => {
         "businesses_slug_formato_check",
         "businesses_moneda_formato_check",
         "members_rol_check",
+        "members_estado_invitacion_check",
+        "members_invitacion_pendiente_check",
+        "members_correo_formato_check",
         "members_id_business_id_unique",
         "members_business_id_businesses_id_fk",
         "members_user_id_auth_users_fk",
@@ -372,6 +377,7 @@ describe("esquema, roles y privilegios", () => {
         "businesses_slug_unique",
         "members_id_business_id_unique",
         "members_business_id_user_id_unique",
+        "members_business_id_correo_unique",
         "members_business_id_idx",
         "members_user_id_idx",
         "subscriptions_business_id_unique",
@@ -382,6 +388,12 @@ describe("esquema, roles y privilegios", () => {
     );
     expect(indiceParcial?.indexdef).toMatch(/where/i);
     expect(indiceParcial?.indexdef).toMatch(/is not null/i);
+    const indiceCorreo = indices.find(
+      (i) => i.indexname === "members_business_id_correo_unique",
+    );
+    expect(indiceCorreo?.indexdef).toMatch(/unique/i);
+    expect(indiceCorreo?.indexdef).toMatch(/where/i);
+    expect(indiceCorreo?.indexdef).toMatch(/is not null/i);
 
     const triggers = await filasMigracion<{ relname: string; tgname: string }>(
       sqlMig()`
@@ -515,7 +527,7 @@ describe("esquema, roles y privilegios", () => {
       Record<PrivilegioTabla, boolean>
     > = {
       businesses: mapaPrivilegios(["SELECT", "UPDATE"]),
-      members: mapaPrivilegios(["SELECT", "INSERT", "UPDATE"]),
+      members: mapaPrivilegios(["SELECT", "INSERT", "UPDATE", "DELETE"]),
       subscriptions: mapaPrivilegios(["SELECT"]),
     };
 

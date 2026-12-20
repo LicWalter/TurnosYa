@@ -2,9 +2,11 @@
 
 Agenda de citas y recordatorios para negocios de servicios en Colombia.
 
-Las fases 1 a 5 incluyen la base del proyecto, la base de datos con RLS estricta, el
-acceso de dueños con registro, inicio de sesión, onboarding y shell protegido del panel, y la
-gestión de servicios (crear, listar, editar y activar/desactivar con duración y precio).
+Las fases 1 a 6 incluyen la base del proyecto, la base de datos con RLS estricta, el
+acceso de dueños con registro, inicio de sesión, onboarding y shell protegido del panel, la
+gestión de servicios (crear, listar, editar y activar/desactivar con duración y precio) y la
+gestión del equipo (miembros, roles, servicios asignados, límite de profesionales por plan e
+invitaciones por correo).
 La página pública y las funcionalidades de agenda llegan en fases posteriores.
 
 ## Desarrollo local

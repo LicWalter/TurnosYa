@@ -9,7 +9,9 @@ try {
   // Sin .env.local: las variables deben venir del entorno.
 }
 
-const puerto = Number(process.env.E2E_PORT ?? 3000);
+// Puerto propio de E2E para no reutilizar un `npm run dev` manual en 3000 sin
+// las banderas de servidor de las pruebas (p. ej. INVITACIONES_MODO_PRUEBA).
+const puerto = Number(process.env.E2E_PORT ?? 3100);
 const urlBase = `http://localhost:${puerto}`;
 
 export default defineConfig({
@@ -44,6 +46,9 @@ export default defineConfig({
     timeout: 180_000,
     env: {
       APP_URL: urlBase,
+      // Las invitaciones E2E no llaman a Supabase Auth ni envían correos
+      // reales; el usuario invitado se siembra por SQL (ver tests/e2e/soporte.ts).
+      INVITACIONES_MODO_PRUEBA: "true",
     },
   },
 });

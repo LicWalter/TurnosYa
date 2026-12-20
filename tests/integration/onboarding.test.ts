@@ -178,11 +178,14 @@ describe("RPC crear_negocio_inicial", () => {
         user_id: string;
         rol: string;
         nombre: string;
+        correo: string;
+        estado_invitacion: string;
         es_atendible: boolean;
         activo: boolean;
       }[]
     >`
-      select business_id, user_id, rol, nombre, es_atendible, activo
+      select business_id, user_id, rol, nombre, correo, estado_invitacion,
+             es_atendible, activo
       from public.members
       where business_id = ${negocioId}::uuid
     `;
@@ -192,6 +195,8 @@ describe("RPC crear_negocio_inicial", () => {
       user_id: usuarios.ownerNuevo,
       rol: "owner",
       nombre: `owner-nuevo-${runId}`,
+      correo: `owner-nuevo-${runId}@ejemplo.test`,
+      estado_invitacion: "aceptada",
       es_atendible: true,
       activo: true,
     });

@@ -64,6 +64,27 @@
       "when": 1797713274245,
       "tag": "0008_bloqueo_alta_negocio",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797717162646,
+      "tag": "0009_cheerful_saracen",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797717600000,
+      "tag": "0010_equipo_invitaciones",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797721200000,
+      "tag": "0011_equipo_bloqueos_y_limite",
+      "breakpoints": true
     }
   ]
 }

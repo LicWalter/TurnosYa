@@ -539,7 +539,7 @@ describe("esquema RLS, políticas y privilegios de la Fase 3", () => {
       Record<PrivilegioTabla, boolean>
     > = {
       businesses: mapaPrivilegios(["SELECT", "UPDATE"]),
-      members: mapaPrivilegios(["SELECT", "INSERT", "UPDATE"]),
+      members: mapaPrivilegios(["SELECT", "INSERT", "UPDATE", "DELETE"]),
       subscriptions: mapaPrivilegios(["SELECT"]),
       services: mapaPrivilegios(["SELECT", "INSERT", "UPDATE"]),
       member_services: mapaPrivilegios(["SELECT", "INSERT", "DELETE"]),
