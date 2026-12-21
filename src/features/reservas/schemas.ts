@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { diferenciaDiasFechaLocal, esFechaLocalValida } from "@/lib/fechas";
+import { normalizarTelefonoColombiano } from "@/lib/telefono";
 
 const MENSAJE_FECHA =
   "Ingresa una fecha válida en formato AAAA-MM-DD (hora de Colombia).";
@@ -81,3 +82,75 @@ export const esquemaOpcionesDisponibilidad = z.object({
 export type OpcionesDisponibilidadEntrada = z.infer<
   typeof esquemaOpcionesDisponibilidad
 >;
+
+const PATRON_INSTANTE_ISO =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/;
+
+const MENSAJE_TELEFONO =
+  "Escribe un número de teléfono colombiano de 10 dígitos.";
+const MENSAJE_NOMBRE_CLIENTE =
+  "Escribe el nombre de la persona que asistirá a la cita.";
+const MENSAJE_CORREO = "Ingresa un correo válido o déjalo vacío.";
+const MENSAJE_CONSENTIMIENTO =
+  "Debes autorizar el uso de tus datos para confirmar la cita.";
+
+/**
+ * Datos mínimos del cliente para reservar. El teléfono se valida en formato
+ * colombiano flexible y se normaliza a E.164 antes de llamar a la RPC. El
+ * correo es opcional (cadena vacía si no se suministra).
+ */
+export const esquemaDatosClienteReserva = z.object({
+  nombre: z
+    .string({ error: MENSAJE_NOMBRE_CLIENTE })
+    .trim()
+    .min(2, { error: MENSAJE_NOMBRE_CLIENTE })
+    .max(120, { error: "El nombre no puede superar 120 caracteres." }),
+  telefono: z
+    .string({ error: MENSAJE_TELEFONO })
+    .trim()
+    .min(1, { error: MENSAJE_TELEFONO })
+    .max(30, { error: MENSAJE_TELEFONO })
+    .refine((valor) => normalizarTelefonoColombiano(valor) !== null, {
+      error: MENSAJE_TELEFONO,
+    }),
+  correo: z
+    .string()
+    .trim()
+    .max(254, { error: "El correo es demasiado largo." })
+    .refine((valor) => valor === "" || z.email().safeParse(valor).success, {
+      error: MENSAJE_CORREO,
+    }),
+  autorizaDatos: z
+    .boolean()
+    .refine((valor) => valor === true, { error: MENSAJE_CONSENTIMIENTO }),
+  autorizaWhatsapp: z.boolean(),
+});
+
+export type DatosClienteReserva = z.infer<typeof esquemaDatosClienteReserva>;
+
+/** Cuerpo de la solicitud de reserva pública (API interna de la app). */
+export const esquemaCrearReserva = z.object({
+  servicioId,
+  miembroId: miembroId.nullable().optional(),
+  inicio: z
+    .string({ error: "La hora de la cita no es válida." })
+    .refine(
+      (valor) =>
+        PATRON_INSTANTE_ISO.test(valor) && !Number.isNaN(Date.parse(valor)),
+      { error: "La hora de la cita no es válida." },
+    ),
+  cliente: esquemaDatosClienteReserva,
+  idempotencia: z
+    .string({ error: "La clave de idempotencia no es válida." })
+    .trim()
+    .min(8, { error: "La clave de idempotencia no es válida." })
+    .max(128, { error: "La clave de idempotencia no es válida." }),
+});
+
+export type CrearReservaSolicitud = z.infer<typeof esquemaCrearReserva>;
+
+/** Normaliza un token opaco de 64 hex; devuelve `null` si no es válido. */
+export function normalizarTokenConfirmacion(valor: string): string | null {
+  const token = valor.trim().toLowerCase();
+  return /^[0-9a-f]{64}$/.test(token) ? token : null;
+}

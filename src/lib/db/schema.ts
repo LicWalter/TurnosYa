@@ -515,5 +515,43 @@ export type Recordatorio = typeof reminders.$inferSelect;
 export type NuevoRecordatorio = typeof reminders.$inferInsert;
 export type TokenCita = typeof appointmentTokens.$inferSelect;
 export type NuevoTokenCita = typeof appointmentTokens.$inferInsert;
+/**
+ * Límite de intentos por negocio y clave (por ejemplo IP anonimizada con hash)
+ * en ventanas fijas. Solo la escriben funciones públicas privilegiadas; el
+ * dueño puede leer los contadores de su negocio y el resto de roles no tiene
+ * privilegios sobre la tabla.
+ */
+export const rateLimits = pgTable(
+  "rate_limits",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    clave: text("clave").notNull(),
+    ventanaInicio: timestamp("ventana_inicio", {
+      withTimezone: true,
+      mode: "date",
+    }).notNull(),
+    contador: integer("contador").notNull().default(0),
+    ...marcasDeTiempo(),
+  },
+  (t) => [
+    unique("rate_limits_business_id_clave_ventana_unique").on(
+      t.businessId,
+      t.clave,
+      t.ventanaInicio,
+    ),
+    check("rate_limits_clave_check", sql`char_length(btrim(${t.clave})) > 0`),
+    check("rate_limits_contador_check", sql`${t.contador} >= 0`),
+    index("rate_limits_business_id_ventana_idx").on(
+      t.businessId,
+      t.ventanaInicio,
+    ),
+  ],
+);
+
 export type EventoWebhook = typeof webhookEvents.$inferSelect;
 export type NuevoEventoWebhook = typeof webhookEvents.$inferInsert;
+export type LimiteIntentos = typeof rateLimits.$inferSelect;
+export type NuevoLimiteIntentos = typeof rateLimits.$inferInsert;
