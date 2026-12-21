@@ -277,7 +277,18 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 - **Cómo verificar:** `npm run test:db` con dos o más intentos concurrentes sobre el mismo horario y profesional: exactamente uno confirma y el resto recibe conflicto; con «cualquiera», los intentos se reparten entre profesionales elegibles o fallan si ya no hay cupo; reintento con la misma clave de idempotencia devuelve la misma cita; límite de intentos por IP/slug responde 429; en Gratis la cita 31 del mes se rechaza y una cancelada no cuenta; la página de confirmación y el `.ics` funcionan con token aleatorio; no se filtra PII; E2E móvil completo pasa.
 - **Qué queda fuera:** envío real de correo/WhatsApp, agenda del panel, cancelar/reprogramar desde enlace.
 
-### Fase 11 — Agenda del negocio en tiempo real
+#### Verificación de la Fase 10 - 21 de diciembre de 2026
+
+- [x] Migraciones `0014_rate_limits.sql` (tabla `rate_limits` con RLS y solo lectura del dueño) y `0015_reserva_publica.sql` (`crear_reserva_publica`, `cita_publica_por_token` y funciones `private.*`, todas `SECURITY DEFINER` con `search_path = ''` y `EXECUTE` mínimo para `anon`), aplicadas a `turnoya-dev`.
+- [x] `public.crear_reserva_publica` valida negocio, servicio activo, profesional elegible, horario local de Bogotá, bloqueos, consentimiento y teléfono/correo; aplica cupo del plan (Gratis 30 citas no canceladas del mes local), idempotencia por clave, advisory lock por negocio y asignación «cualquiera» por carga del día; captura `23P01` de la exclusión `appointments_sin_solapamiento_excl` y prueba el siguiente profesional; emite token de confirmación aleatorio guardando solo su SHA-256.
+- [x] Límite de intentos por IP/slug (10 por ventana fija de 15 minutos, clave SHA-256 de 64 hex) responde `demasiados_intentos` y HTTP `429` con `Retry-After`; los intentos inválidos también cuentan.
+- [x] `POST /api/publico/[slug]/reservas` con Zod y `conAnonimo`; `src/features/reservas/{reserva.ts,rate-limit.ts,calendario.ts}`, `src/lib/telefono.ts`, wizard con React Hook Form + Zod, autorización de datos obligatoria, idempotencia en reintentos y redirección a `/[slug]/confirmacion/[token]`.
+- [x] Página de confirmación sin PII del cliente y descarga `.ics` (RFC 5545, generada sin dependencias) en `/api/citas/[token]/calendario` con cabeceras seguras y `404` para token inválido o revocado.
+- [x] `tests/integration/reservas.test.ts` (11 pruebas): concurrencia sobre un mismo horario con un único ganador, reparto de «cualquiera», cupo 31/canceladas/mes local, idempotencia, 429, token/confirmación/`.ics` y permisos; `tests/unit/reservas.test.ts` (11 pruebas); `tests/integration/rls.test.ts` cubre `rate_limits`; `tests/e2e/publico.spec.ts` recorre el flujo completo a 360 px hasta confirmación y `.ics`.
+- [x] `npm run lint`, `npm run typecheck`, `npm run test` (84/84), `npm run test:db` (90/90), `npm run test:e2e` (6/6), `npm run build` y `npm run format:check` en verde. Diseño en `docs/FASE-10-DISEÑO.md`.
+- [ ] Fase 11 y posteriores no iniciadas; requieren confirmación expresa.
+
+### Fase 11 - Agenda del negocio en tiempo real
 
 - **Objetivo:** el dueño ve la agenda diaria/semanal y actualiza estados; el staff ve solo su agenda; una reserva nueva aparece sin recargar.
 - **Archivos a crear/modificar:** `src/app/(dashboard)/agenda/page.tsx`, `src/features/agenda/{actions.ts,queries.ts,schemas.ts}`, componentes de agenda y detalle, `src/components/motion/{FadeIn,StaggerList,BottomSheet}.tsx` según uso real, migración que agrega `appointments` a la publicación `supabase_realtime` y políticas necesarias, pruebas de integración de transiciones y E2E con dos contextos.

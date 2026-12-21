@@ -2,17 +2,17 @@
 
 Agenda de citas y recordatorios para negocios de servicios en Colombia.
 
-Las fases 1 a 9 incluyen la base del proyecto, la base de datos con RLS estricta, el
+Las fases 1 a 10 incluyen la base del proyecto, la base de datos con RLS estricta, el
 acceso de dueños con registro, inicio de sesión, onboarding y shell protegido del panel, la
 gestión de servicios (crear, listar, editar y activar/desactivar con duración y precio), la
 gestión del equipo (miembros, roles, servicios asignados, límite de profesionales por plan e
 invitaciones por correo), los horarios de atención y bloqueos por profesional (tramos
 semanales por día en hora local de Colombia y bloqueos guardados como instantes UTC), el
 motor de disponibilidad (huecos reservables, antelación, límite de días y selección
-determinista de «cualquiera») y la página pública de reservas por slug con su wizard móvil
-de lectura (servicio, profesional, día, hora y resumen, aún sin crear la cita).
-La reserva transaccional, la agenda del panel y las funcionalidades posteriores llegan en
-fases posteriores.
+determinista de «cualquiera»), la página pública de reservas por slug con su wizard móvil y
+la reserva transaccional con cupo de plan, límite de intentos, confirmación por token y
+descarga `.ics`.
+La agenda del panel y las funcionalidades posteriores llegan en fases posteriores.
 
 ## Desarrollo local
 
