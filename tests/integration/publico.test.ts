@@ -183,6 +183,7 @@ afterAll(async () => {
   }
   const db = sqlMigracion;
   const negocios = [ids.negocios.a, ids.negocios.b];
+  await db`delete from public.rate_limits where business_id = any(${negocios}::uuid[])`;
   await db`delete from public.appointment_tokens where business_id = any(${negocios}::uuid[])`;
   await db`delete from public.reminders where business_id = any(${negocios}::uuid[])`;
   await db`delete from public.appointments where business_id = any(${negocios}::uuid[])`;

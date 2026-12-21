@@ -26,6 +26,7 @@ const TABLAS_NEGOCIO = [
   "appointments",
   "reminders",
   "appointment_tokens",
+  "rate_limits",
 ] as const;
 const TABLAS = [...TABLAS_NEGOCIO, "webhook_events"] as const;
 type Tabla = (typeof TABLAS)[number];
@@ -39,6 +40,7 @@ const TABLAS_NUEVAS = [
   "appointments",
   "reminders",
   "appointment_tokens",
+  "rate_limits",
   "webhook_events",
 ] as const;
 type TablaNueva = (typeof TABLAS_NUEVAS)[number];
@@ -100,6 +102,7 @@ const POLITICAS_NUEVAS: Record<
     ["appointment_tokens_select_owner", "SELECT"],
     ["appointment_tokens_update_owner", "UPDATE"],
   ],
+  rate_limits: [["rate_limits_select_owner", "SELECT"]],
 };
 
 const runId = randomUUID().replaceAll("-", "").slice(0, 12);
@@ -360,6 +363,13 @@ beforeAll(async () => {
     insert into public.webhook_events (proveedor, event_id, tipo, payload)
     values (${datos.proveedorWebhook}, 'evt-rls-1', 'prueba', '{"origen":"test"}'::jsonb)
   `;
+
+  await sqlMig()`
+    insert into public.rate_limits (business_id, clave, ventana_inicio, contador)
+    values
+      (${ids.negocios.a}::uuid, ${"a".repeat(64)}, '2030-04-10T10:00:00Z'::timestamptz, 3),
+      (${ids.negocios.b}::uuid, ${"b".repeat(64)}, '2030-04-10T10:00:00Z'::timestamptz, 5)
+  `;
 });
 
 afterAll(async () => {
@@ -367,6 +377,10 @@ afterAll(async () => {
     return;
   }
   try {
+    await sqlMig()`
+      delete from public.rate_limits
+      where business_id in (${ids.negocios.a}::uuid, ${ids.negocios.b}::uuid)
+    `;
     await sqlMig()`
       delete from public.appointment_tokens
       where business_id in (${ids.negocios.a}::uuid, ${ids.negocios.b}::uuid)
@@ -444,7 +458,8 @@ describe("esquema RLS, políticas y privilegios de la Fase 3", () => {
           and c.relkind in ('r', 'p')
           and c.relname in ('businesses', 'members', 'subscriptions', 'services',
             'member_services', 'working_hours', 'time_off', 'customers',
-            'appointments', 'reminders', 'appointment_tokens', 'webhook_events')
+            'appointments', 'reminders', 'appointment_tokens', 'rate_limits',
+            'webhook_events')
         order by c.relname
       `,
     );
@@ -549,6 +564,7 @@ describe("esquema RLS, políticas y privilegios de la Fase 3", () => {
       appointments: mapaPrivilegios(["SELECT", "INSERT", "UPDATE"]),
       reminders: mapaPrivilegios(["SELECT", "INSERT", "UPDATE"]),
       appointment_tokens: mapaPrivilegios(["SELECT", "INSERT", "UPDATE"]),
+      rate_limits: mapaPrivilegios(["SELECT"]),
       webhook_events: mapaPrivilegios([]),
     };
     const todosFalsos = mapaPrivilegios([]);
@@ -706,6 +722,32 @@ describe("aislamiento de lectura con app_runtime", () => {
       ids.recordatorios.a,
     ]);
     expect(lectura.tokens.map((t) => t.id)).toEqual([ids.tokens.a]);
+  });
+
+  it("solo el owner lee los contadores de rate_limits de su negocio", async () => {
+    const leer = (usuarioId: string) =>
+      conUsuario(usuarioId, (db) =>
+        consultar<{ business_id: string; clave: string; contador: number }>(
+          db,
+          sql`select business_id, clave, contador from public.rate_limits`,
+        ),
+      );
+    expect(await leer(ids.usuarios.ownerA)).toEqual([
+      {
+        business_id: ids.negocios.a,
+        clave: "a".repeat(64),
+        contador: 3,
+      },
+    ]);
+    expect(await leer(ids.usuarios.ownerB)).toEqual([
+      {
+        business_id: ids.negocios.b,
+        clave: "b".repeat(64),
+        contador: 5,
+      },
+    ]);
+    expect(await leer(ids.usuarios.staffA)).toEqual([]);
+    expect(await leer(ids.usuarios.staffB)).toEqual([]);
   });
 
   it("el owner B solo lee datos de B y no los de A", async () => {

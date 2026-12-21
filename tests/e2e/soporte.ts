@@ -125,6 +125,10 @@ export async function limpiarDatosE2E(
 
   if (negociosIds.length > 0) {
     await sql`
+      delete from public.rate_limits
+       where business_id = any(${negociosIds}::uuid[])
+    `;
+    await sql`
       delete from public.appointment_tokens
        where business_id = any(${negociosIds}::uuid[])
     `;

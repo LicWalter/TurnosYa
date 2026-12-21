@@ -16,7 +16,7 @@ test.afterAll(async () => {
 });
 
 test.describe("página pública de reservas", () => {
-  test("recorre servicio, profesional, día, hora y resumen sin iniciar sesión a 360 px", async ({
+  test("reserva una cita de principio a fin, muestra confirmación y descarga el .ics a 360 px", async ({
     page,
   }) => {
     const sufijo = randomUUID().replaceAll("-", "").slice(0, 8);
@@ -89,23 +89,109 @@ test.describe("página pública de reservas", () => {
     await expect(opcionHora).toBeVisible();
     await opcionHora.click();
 
-    // Paso 5: resumen, aún sin crear la cita.
+    // Paso 5: resumen y datos del cliente.
     await expect(
       page.getByRole("heading", { name: "Resumen de tu cita" }),
     ).toBeVisible();
     await expect(page.getByText(nombreServicio).first()).toBeVisible();
     await expect(page.getByText(nombreProfesional).first()).toBeVisible();
+
+    const nombreCliente = "Cliente E2E Secreto";
+    const telefonoVisible = "300 123 4567";
+    const correoCliente = `cliente-${sufijo}@ejemplo.test`;
+
+    const botonConfirmar = page.getByRole("button", {
+      name: "Confirmar cita",
+    });
+    await expect(botonConfirmar).toBeVisible();
+
+    // La autorización de datos es obligatoria y se valida en el cliente.
+    await page.getByLabel("Nombre completo").fill(nombreCliente);
+    await page.getByLabel("Teléfono celular").fill(telefonoVisible);
+    await page.getByLabel("Correo electrónico (opcional)").fill(correoCliente);
+    await botonConfirmar.click();
     await expect(
-      page.getByText(/Aún no se ha creado ninguna reserva/),
+      page.getByText(/Debes autorizar el uso de tus datos/),
     ).toBeVisible();
 
-    // Sin scroll horizontal a 360 px en cada paso final.
-    const sinScrollHorizontal = await page.evaluate(
-      () =>
-        document.documentElement.scrollWidth <= window.innerWidth + 1 &&
-        window.innerWidth === 360,
+    await page
+      .getByLabel(/Autorizo el tratamiento de mis datos personales/)
+      .check();
+
+    const sinScrollHorizontal = async () =>
+      page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <= window.innerWidth + 1 &&
+          window.innerWidth === 360,
+      );
+    expect(await sinScrollHorizontal()).toBe(true);
+
+    await botonConfirmar.click();
+
+    // Redirige a la página de confirmación con token opaco.
+    await expect(page).toHaveURL(
+      new RegExp(`/${slug}/confirmacion/[0-9a-f]{64}$`),
+      { timeout: 15_000 },
     );
-    expect(sinScrollHorizontal).toBe(true);
+    const urlConfirmacion = new URL(page.url());
+    const token = urlConfirmacion.pathname.split("/").pop() ?? "";
+    expect(token).toMatch(/^[0-9a-f]{64}$/);
+
+    await expect(
+      page.getByRole("heading", { name: "Tu cita está confirmada" }),
+    ).toBeVisible();
+    await expect(page.getByText(nombreNegocio).first()).toBeVisible();
+    await expect(page.getByText(nombreServicio).first()).toBeVisible();
+    await expect(page.getByText(nombreProfesional).first()).toBeVisible();
+    await expect(page.getByText("Confirmada").first()).toBeVisible();
+
+    // La confirmación no muestra datos personales del cliente.
+    const contenidoConfirmacion = await page.locator("body").innerText();
+    expect(contenidoConfirmacion).not.toContain(nombreCliente);
+    expect(contenidoConfirmacion).not.toContain("3001234567");
+    expect(contenidoConfirmacion).not.toContain(correoCliente);
+
+    expect(await sinScrollHorizontal()).toBe(true);
+
+    // Descarga el archivo .ics con cabeceras y contenido correctos.
+    const enlaceCalendario = page.getByRole("link", {
+      name: "Agregar al calendario (.ics)",
+    });
+    await expect(enlaceCalendario).toBeVisible();
+    expect(await enlaceCalendario.getAttribute("href")).toBe(
+      `/api/citas/${token}/calendario`,
+    );
+    const respuestaCalendario = await page.request.get(
+      `/api/citas/${token}/calendario`,
+    );
+    expect(respuestaCalendario.status()).toBe(200);
+    expect(respuestaCalendario.headers()["content-type"]).toBe(
+      "text/calendar; charset=utf-8",
+    );
+    expect(respuestaCalendario.headers()["content-disposition"]).toMatch(
+      /^attachment; filename="cita-.+\.ics"$/,
+    );
+    expect(respuestaCalendario.headers()["cache-control"]).toBe("no-store");
+    const contenidoIcs = await respuestaCalendario.text();
+    expect(contenidoIcs).toContain("BEGIN:VCALENDAR\r\n");
+    expect(contenidoIcs).toContain("BEGIN:VEVENT\r\n");
+    expect(contenidoIcs).toContain("DTSTART:");
+    expect(contenidoIcs).toContain("DTEND:");
+    expect(contenidoIcs).toContain("STATUS:CONFIRMED");
+    expect(contenidoIcs).toContain(nombreServicio);
+    expect(contenidoIcs).toContain(nombreNegocio);
+    expect(contenidoIcs).not.toContain(token);
+    expect(contenidoIcs).not.toContain(nombreCliente);
+    expect(contenidoIcs).not.toContain("3001234567");
+    expect(contenidoIcs).not.toContain(correoCliente);
+
+    // El token de otro negocio o inválido no abre la confirmación.
+    const tokenInvalido = await page.goto(`/${slug}/confirmacion/123`);
+    expect(tokenInvalido?.status()).toBe(404);
+    const calendarioInvalido = await page.request.get(
+      "/api/citas/invalido/calendario",
+    );
+    expect(calendarioInvalido.status()).toBe(404);
 
     // La respuesta pública de disponibilidad no trae PII de clientes.
     const ahora = new Date();
@@ -122,6 +208,8 @@ test.describe("página pública de reservas", () => {
     const cuerpo = await respuestaApi.text();
     expect(cuerpo).not.toContain("Cliente Secreto E2E");
     expect(cuerpo).not.toContain("+573009998877");
+    expect(cuerpo).not.toContain(nombreCliente);
+    expect(cuerpo).not.toContain("3001234567");
     expect(cuerpo).not.toContain("telefono");
     expect(cuerpo).not.toContain("correo");
     expect(cuerpo).not.toContain("customer");
