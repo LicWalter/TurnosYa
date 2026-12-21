@@ -1,0 +1,55 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import type { NextRequest } from "next/server";
+import { procesarRecordatoriosPendientes } from "@/features/recordatorios/procesar";
+
+const CABECERAS = { "Cache-Control": "no-store" };
+
+function respuestaError(error: string, status: number): Response {
+  return Response.json({ ok: false, error }, { status, headers: CABECERAS });
+}
+
+function autorizacionValida(
+  encabezado: string | null,
+  secreto: string,
+): boolean {
+  if (!encabezado) {
+    return false;
+  }
+  const coincidencia = /^Bearer\s+(.+)$/i.exec(encabezado.trim());
+  if (!coincidencia) {
+    return false;
+  }
+  const recibido = createHash("sha256").update(coincidencia[1]).digest();
+  const esperado = createHash("sha256").update(secreto).digest();
+  return timingSafeEqual(recibido, esperado);
+}
+
+/**
+ * Procesa un lote de recordatorios pendientes. Lo invoca `pg_cron` vía
+ * `pg_net` cada 5 minutos con `Authorization: Bearer <CRON_SECRET>`.
+ * Sin encabezado o con secreto incorrecto responde 401; si falta configurar
+ * `CRON_SECRET` en el servidor responde 503 sin procesar la cola.
+ */
+export async function POST(request: NextRequest): Promise<Response> {
+  const autorizacion = request.headers.get("authorization");
+  if (!autorizacion) {
+    return respuestaError("no_autorizado", 401);
+  }
+  const secreto = process.env.CRON_SECRET?.trim() ?? "";
+  if (!secreto) {
+    return respuestaError("cron_no_configurado", 503);
+  }
+  if (!autorizacionValida(autorizacion, secreto)) {
+    return respuestaError("no_autorizado", 401);
+  }
+
+  try {
+    const resumen = await procesarRecordatoriosPendientes();
+    return Response.json(
+      { ok: true, ...resumen },
+      { status: 200, headers: CABECERAS },
+    );
+  } catch {
+    return respuestaError("error_interno", 500);
+  }
+}

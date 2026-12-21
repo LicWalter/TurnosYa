@@ -49,6 +49,10 @@ export default defineConfig({
       // Las invitaciones E2E no llaman a Supabase Auth ni envían correos
       // reales; el usuario invitado se siembra por SQL (ver tests/e2e/soporte.ts).
       INVITACIONES_MODO_PRUEBA: "true",
+      // Los recordatorios E2E usan el modo de prueba de correo: la ruta del
+      // cron procesa la cola sin llamar a Resend ni enviar correos reales.
+      CORREOS_MODO_PRUEBA: "true",
+      CRON_SECRET: "e2e-cron-secret-turnoya",
     },
   },
 });

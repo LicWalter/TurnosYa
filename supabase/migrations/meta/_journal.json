@@ -127,6 +127,13 @@
       "when": 1797874424826,
       "tag": "0017_appointments_replica_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797926400000,
+      "tag": "0018_recordatorios",
+      "breakpoints": true
     }
   ]
 }
