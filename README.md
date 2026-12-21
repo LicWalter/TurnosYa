@@ -2,7 +2,7 @@
 
 Agenda de citas y recordatorios para negocios de servicios en Colombia.
 
-Las fases 1 a 12 incluyen la base del proyecto, la base de datos con RLS estricta, el
+Las fases 1 a 13 incluyen la base del proyecto, la base de datos con RLS estricta, el
 acceso de dueños con registro, inicio de sesión, onboarding y shell protegido del panel, la
 gestión de servicios (crear, listar, editar y activar/desactivar con duración y precio), la
 gestión del equipo (miembros, roles, servicios asignados, límite de profesionales por plan e
@@ -15,7 +15,9 @@ descarga `.ics`, la agenda del panel en tiempo real con vistas diaria y semanal,
 actualización optimista de estados, precio final al atender, Realtime con RLS y
 animaciones que respetan `prefers-reduced-motion`, y los clientes del negocio con búsqueda
 por nombre o teléfono, historial de citas, consentimientos y notas privadas editables solo
-por el dueño.
+por el dueño, y los recordatorios por correo (confirmación, 24 h y 2 h antes) con cola
+atómica, reintentos con backoff, cancelación al cerrar la cita y procesamiento cada 5
+minutos mediante `pg_cron`/`pg_net` y Supabase Vault.
 Las funcionalidades posteriores llegan en fases posteriores.
 
 ## Desarrollo local
@@ -76,3 +78,15 @@ Las migraciones viven en `supabase/migrations/` y se aplican solo a desarrollo
 con `npm run db:migrate`. Consulta [el plan](PLAN-IMPLEMENTACION.md),
 [las reglas del proyecto](AGENTS.md) y los documentos de diseño en `docs/`
 antes de empezar una fase.
+
+### Recordatorios por correo y cron
+
+En desarrollo y pruebas, `CORREOS_MODO_PRUEBA=true` simula el envío de correos sin
+llamar a Resend. La ruta `POST /api/cron/recordatorios` exige
+`Authorization: Bearer <CRON_SECRET>` y procesa un lote de la cola `reminders`.
+El job `turnoya-recordatorios` de `pg_cron` se ejecuta cada 5 minutos y llama a esa
+ruta a través de `pg_net` leyendo los secretos `turnoya_app_url` y
+`turnoya_cron_secret` de Supabase Vault. Para habilitar envíos reales en staging o
+producción se configuran `RESEND_API_KEY`, `EMAIL_FROM`, `CRON_SECRET`, una
+`APP_URL` pública y ambos secretos en Vault, sin `CORREOS_MODO_PRUEBA=true`. El
+detalle está en [el diseño de la Fase 13](docs/FASE-13-DISEÑO.md).
