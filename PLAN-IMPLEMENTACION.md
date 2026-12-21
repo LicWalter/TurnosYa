@@ -315,6 +315,15 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 - **Cómo verificar:** una reserva crea o reutiliza el cliente por teléfono normalizado; búsqueda y detalle muestran historial correcto; el dueño puede editar notas; otro negocio y un `staff` no acceden; las pruebas de RLS siguen pasando.
 - **Qué queda fuera:** exportaciones, campañas, etiquetas y marketing.
 
+#### Verificación de la Fase 12 — 21 de diciembre de 2026
+
+- [x] Sin migraciones nuevas: el esquema y la RLS de `customers` ya existían (solo el dueño lee y actualiza; sin `DELETE`; el `staff` no tiene acceso), y `public.crear_reserva_publica` ya creaba o reutilizaba el cliente por `(business_id, telefono)` normalizado con consentimientos acumulados.
+- [x] `src/features/clientes/{types.ts,schemas.ts,busqueda.ts,formato.ts,repositorio.ts,queries.ts,actions.ts}`: Zod para búsqueda (máx. 80), notas (máx. 2000, vacío → `null`) e id UUID; criterio puro de búsqueda por nombre o teléfono con escape de comodines `LIKE`, normalización E.164 y búsqueda parcial desde 3 dígitos; consultas con `conUsuario` (RLS activa) y `business_id` derivado de la sesión; historial con snapshot, profesional y precio final solo en `atendida`; `guardarNotasCliente` valida rol dueño en servidor (`sin_permiso`/`no_encontrado`/`validacion`/`error_interno`), bloquea con `FOR UPDATE` y revalida `/clientes` y `/clientes/[id]`.
+- [x] `/clientes` (listado, búsqueda GET por nombre/teléfono, estados vacío/sin resultados) y `/clientes/[id]` (contacto, consentimientos, notas privadas con React Hook Form + Zod y `Textarea` shadcn nuevo, historial en hora local de Bogotá); el `staff` redirige a `/agenda` en servidor y un id inválido o de otro negocio responde `404`. Mobile-first a 360 px sin scroll horizontal.
+- [x] `tests/unit/clientes.test.ts` (10 pruebas), `tests/integration/clientes.test.ts` (3 pruebas: upsert por teléfono, búsqueda/aislamiento y historial/notas con RLS) y `tests/e2e/clientes.spec.ts` (2 pruebas: reserva pública → búsqueda → detalle → notas persistentes; staff y otro negocio bloqueados). Las pruebas de RLS existentes siguen pasando.
+- [x] `npm run lint`, `npm run typecheck`, `npm run test` (109/109), `npm run test:db` (106/106), `npm run test:e2e` (11/11), `npm run build` y `npm run format:check` en verde. Diseño en `docs/FASE-12-DISEÑO.md`.
+- [ ] Fase 13 y posteriores no iniciadas; requieren confirmación expresa.
+
 ### Fase 13 — Recordatorios por correo y pg_cron
 
 - **Objetivo:** programar y enviar confirmación, recordatorio de 24 h y de 2 h por correo; procesar la cola cada 5 minutos con `pg_cron`.
