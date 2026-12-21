@@ -296,6 +296,17 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 - **Cómo verificar:** E2E: negocio A recibe reserva pública y la agenda abierta en otro navegador la muestra sin recargar; marcar atendida actualiza de inmediato (optimista) y persiste; si falla el servidor, la UI revierte; transiciones inválidas se rechazan en servidor; staff solo ve sus citas y no puede cambiar las de otro; `prefers-reduced-motion` desactiva animaciones; sin fugas por Realtime.
 - **Qué queda fuera:** reportes, recordatorios y notificaciones push.
 
+#### Verificación de la Fase 11 - 21 de diciembre de 2026
+
+- [x] Migraciones `0016_agenda_realtime.sql` (agrega `public.appointments` a `supabase_realtime` de forma idempotente y crea el trigger `appointments_validar_cambio_estado` con `private.validar_cambio_estado_cita()`) y `0017_appointments_replica_identity.sql` (`REPLICA IDENTITY FULL` para que Realtime aplique la RLS también sobre la fila anterior en `UPDATE`/`DELETE`), aplicadas a `turnoya-dev`.
+- [x] `src/features/agenda/{types.ts,estado.ts,fechas.ts,schemas.ts,repositorio.ts,queries.ts,actions.ts}`: dominio de estados y transiciones, rangos diarios/semanales en hora local de Bogotá, validación Zod y lectura/escritura con `conUsuario` y RLS. El dueño ve todas las citas de su negocio con contacto del cliente; el `staff` solo las propias y nunca datos de clientes; el dueño de otro negocio no ve ni cambia citas ajenas.
+- [x] `cambiarEstadoCita` (Server Action) y `GET /api/agenda/citas` validan sesión/negocio y entrada; el servidor bloquea la fila (`FOR UPDATE`), rechaza transiciones inválidas o citas cerradas (`transicion_invalida`) y el trigger de BD las rechaza además con `23514`. Al atender se propone el precio del snapshot y se permite ajustar `precio_final_centavos` en COP (decisión #10); fuera de `atendida` no hay precio final.
+- [x] `/agenda` (servidor + `AgendaPanel` cliente) con vista día/semana, navegación de fechas y Hoja inferior de detalle; `useAgenda` (TanStack Query), `useRealtimeAgenda` (canal autenticado con `setAuth`, filtro `business_id` e invalidación por evento) y `useCambiarEstadoCita` (actualización optimista con reversión de instantáneas si falla el servidor).
+- [x] `motion@15.0.3` con `FadeIn`, `StaggerList`/`StaggerItem`, `BottomSheet` y `usePreferenciaMovimiento` (`useSyncExternalStore` sobre `matchMedia`); `@media (prefers-reduced-motion: reduce)` en `globals.css`. La UI se verifica a 360 px sin scroll horizontal.
+- [x] `tests/unit/agenda.test.ts` (15 pruebas), `tests/integration/agenda.test.ts` (13 pruebas, incluida publicación Realtime, trigger, reglas de precio, aislamiento owner/staff/otro negocio y Realtime con RLS) y `tests/e2e/agenda.spec.ts` (3 pruebas: reserva pública visible sin recargar, optimismo y persistencia; fallo del servidor con reversión y transición inválida rechazada; staff aislado sin PII y `prefers-reduced-motion`); `tests/integration/constraints.test.ts` actualizado a `23514`.
+- [x] `npm run lint`, `npm run typecheck`, `npm run test` (99/99), `npm run test:db` (103/103), `npm run test:e2e` (9/9), `npm run build` y `npm run format:check` en verde. Diseño en `docs/FASE-11-DISEÑO.md`.
+- [ ] Fase 12 y posteriores no iniciadas; requieren confirmación expresa.
+
 ### Fase 12 — Clientes e historial
 
 - **Objetivo:** el dueño consulta clientes, busca por nombre/teléfono y ve su historial de citas y notas.
