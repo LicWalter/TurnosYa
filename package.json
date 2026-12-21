@@ -28,6 +28,7 @@
     "cn": "0.5.2",
     "drizzle-orm": "0.45.4",
     "lucide-react": "1.94.0",
+    "motion": "15.0.3",
     "next": "16.5.3",
     "postgres": "4.3.0",
     "react": "19.3.1",
