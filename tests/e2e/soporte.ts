@@ -257,6 +257,75 @@ export async function sembrarNegocioReservableE2E(datos: {
   return { businessId, serviceId, memberId };
 }
 
+/**
+ * Crea un miembro staff activo dentro de un negocio ya sembrado, asociado a un
+ * usuario de Auth existente. No se marca como atendible para no ocupar el
+ * límite de profesionales del plan Gratis.
+ */
+export async function crearMiembroStaffE2E(datos: {
+  businessId: string;
+  userId: string;
+  nombre: string;
+}): Promise<{ memberId: string }> {
+  const sql = obtenerSqlMigracion();
+  const memberId = randomUUID();
+  await sql`
+    insert into public.members (
+      id, business_id, user_id, rol, nombre, activo, es_atendible,
+      estado_invitacion
+    )
+    values (
+      ${memberId}::uuid, ${datos.businessId}::uuid, ${datos.userId}::uuid,
+      'staff', ${datos.nombre}, true, false, 'aceptada'
+    )
+  `;
+  return { memberId };
+}
+
+/**
+ * Inserta un cliente y una cita confirmada directamente para escenarios de
+ * agenda que necesitan datos controlados (por ejemplo, probar reversiones o
+ * aislamiento del staff). Solo para la base de desarrollo.
+ */
+export async function insertarCitaE2E(datos: {
+  businessId: string;
+  memberId: string;
+  serviceId: string;
+  clienteNombre: string;
+  clienteTelefono: string;
+  servicioNombre: string;
+  inicio: string;
+  fin: string;
+  precioCentavos?: number;
+}): Promise<{ citaId: string; clienteId: string }> {
+  const sql = obtenerSqlMigracion();
+  const citaId = randomUUID();
+  const clienteId = randomUUID();
+  await sql.begin(async (tx) => {
+    await tx`
+      insert into public.customers (id, business_id, nombre, telefono)
+      values (
+        ${clienteId}::uuid, ${datos.businessId}::uuid,
+        ${datos.clienteNombre}, ${datos.clienteTelefono}
+      )
+    `;
+    await tx`
+      insert into public.appointments (
+        id, business_id, customer_id, member_id, service_id,
+        servicio_nombre, duracion_min, precio_centavos, inicio, fin, estado
+      )
+      values (
+        ${citaId}::uuid, ${datos.businessId}::uuid,
+        ${clienteId}::uuid, ${datos.memberId}::uuid,
+        ${datos.serviceId}::uuid, ${datos.servicioNombre}, 30,
+        ${datos.precioCentavos ?? 5000000},
+        ${datos.inicio}::timestamptz, ${datos.fin}::timestamptz, 'confirmada'
+      )
+    `;
+  });
+  return { citaId, clienteId };
+}
+
 export async function cerrarConexionE2E(): Promise<void> {
   if (sqlMigracion) {
     await sqlMigracion.end();

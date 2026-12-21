@@ -405,7 +405,8 @@ describe("restricción de exclusión de citas", () => {
       fin: "2030-04-02T11:00:00Z",
     });
 
-    // Una cita cancelada queda fuera de la exclusión.
+    // Una cita cancelada queda fuera de la exclusión; reabrirla está prohibido
+    // por la regla de transiciones (Fase 11): una cita cerrada no cambia.
     const citaCancelada = await insertarCita({
       inicio: "2030-04-02T10:15:00Z",
       fin: "2030-04-02T11:15:00Z",
@@ -417,7 +418,7 @@ describe("restricción de exclusión de citas", () => {
         set estado = 'confirmada'
         where id = ${citaCancelada}::uuid
       `,
-      "23P01",
+      "23514",
     );
 
     // Cancelar la cita activa libera el rango.
