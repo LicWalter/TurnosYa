@@ -385,7 +385,13 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 #### Compatibilidad de Serwist - 22 de diciembre de 2026
 
 - Probado `@serwist/turbopack@9.6.0` en una copia aparte; no se instaló en el proyecto. Compila y responde con `next start`, pero con `cacheComponents` la ruta del service worker queda dinámica y su paquete de despliegue no incluye `sw.ts` ni `esbuild`, así que fallaría en Vercel.
-- Fase sin iniciar hasta decidir la alternativa.
+- Decisión del usuario: service worker propio, sin dependencias.
+
+#### Verificación de la Fase 16 - 22 de diciembre de 2026
+
+- `test:pwa` 2/2 sobre el build de producción: Chrome la considera instalable, la agenda de hoy se lee sin red, cerrar sesión borra la copia, una segunda cuenta no ve datos de la primera y la caché solo contiene `/offline` y archivos estáticos.
+- Unitarias 185/185; E2E de agenda, autenticación, datos personales y equipo 7/7; lint, tipos y build correctos.
+- Lighthouse ya no evalúa la instalación; se usó `Page.getInstallabilityErrors` de Chrome. Falta probar en teléfonos reales.
 
 ### Fase 17 — Notificaciones push del dueño
 
@@ -489,6 +495,6 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 
 1. Pasarela de pago colombiana (Wompi o Mercado Pago) y suscripción recurrente: antes de Fase 19.
 2. Librería Web Push y claves VAPID: antes de Fase 17.
-3. Paquetes exactos de Serwist compatibles con la versión de Next.js instalada: antes de Fase 16.
+3. Resuelto: Serwist se descartó y la Fase 16 usa un service worker propio.
 4. SDK o HTTP directo para Resend: antes de Fase 13 (propuesta: HTTP directo).
 5. Base de pruebas separada: en Fase 2 la prueba desde cero se ejecutó con autorización expresa sobre `turnoya-dev` reiniciando solo `public`, `private` y `drizzle`. Antes de CI/E2E se decidirá si se crea un proyecto o base de staging/pruebas separada.

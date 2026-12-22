@@ -2,7 +2,7 @@
 
 Agenda de citas y recordatorios para negocios de servicios en Colombia.
 
-Las fases 1 a 15 y 18 a 22 incluyen la base del proyecto, la base de datos con RLS estricta, el
+Las fases 1 a 16 y 18 a 22 incluyen la base del proyecto, la base de datos con RLS estricta, el
 acceso de dueños con registro, inicio de sesión, onboarding y shell protegido del panel, la
 gestión de servicios (crear, listar, editar y activar/desactivar con duración y precio), la
 gestión del equipo (miembros, roles, servicios asignados, límite de profesionales por plan e
@@ -49,6 +49,7 @@ variables de Supabase y la base migrada (`npm run db:migrate`).
 | `npm run test:watch`   | Repite las pruebas al cambiar archivos.                                  |
 | `npm run test:db`      | Ejecuta las pruebas de integración contra la base de desarrollo.         |
 | `npm run test:e2e`     | Ejecuta Playwright en móvil (360×800); levanta `next dev` si hace falta. |
+| `npm run test:pwa`     | Prueba la app sin conexión; requiere `npm run build` antes.              |
 | `npm run format`       | Aplica Prettier.                                                         |
 | `npm run format:check` | Comprueba el formato sin escribir archivos.                              |
 | `npm run build`        | Genera la compilación de producción.                                     |

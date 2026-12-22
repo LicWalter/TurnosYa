@@ -20,7 +20,7 @@ SaaS de turnos y recordatorios para negocios pequeños de servicios. Mercado ini
 - **Auth, Realtime, Storage:** Supabase.
 - **Correo:** Resend. **WhatsApp:** WhatsApp Cloud API (Meta).
 - **Tareas programadas:** Supabase `pg_cron` + `pg_net` llamando a la ruta protegida de la app.
-- **PWA:** Serwist. **Observabilidad:** Sentry + PostHog (fase de lanzamiento).
+- **PWA:** service worker propio (`public/sw.js`), sin Serwist. **Observabilidad:** Sentry + PostHog (fase de lanzamiento).
 - **Calidad:** Vitest, Playwright, ESLint, Prettier.
 - **Prohibido agregar sin aprobación:** librerías de fechas, gráficos, Redis, SDK de pagos, Web Push, paquetes de Serwist, SDK de Sentry/PostHog o cualquier otra no listada. Si se necesita, proponerla con justificación y esperar decisión.
 
@@ -58,6 +58,7 @@ SaaS de turnos y recordatorios para negocios pequeños de servicios. Mercado ini
 - **Marketing y guía (Fase 21):** landing y `/precios` en `src/app/(marketing)/`; precios previstos en `src/config/precios.ts` (no son tarifa definitiva). La guía de `/agenda` (`src/features/activacion/`) se calcula en cada carga y no guarda estado. Detalle en `docs/FASE-21-DISEÑO.md`.
 - **Datos personales y borrado (Fase 22):** migración `0022_datos_personales.sql`. `consents` registra autorizaciones con versión; `VERSION_POLITICA` (`src/config/legal.ts`) y `private.version_politica()` se cambian juntas. `anonimizar_cliente` conserva las citas. Un negocio con `eliminar_despues_de` queda cerrado y el panel redirige a `/cuenta`; `private.purgar_negocios_eliminados()` borra a los 30 días. Una tabla nueva con `business_id` debe añadirse a esa purga o borrarse en cascada. Detalle en `docs/FASE-22-DISEÑO.md`.
 - **Pagos con Wompi (Fase 19):** migración `0023_pagos.sql`, adaptador `src/lib/pagos.ts` y `src/features/suscripcion/pagos/`, por HTTP y sin SDK. Las RPC de cobro solo las ejecuta `pagos_worker` (`conPagos`); nunca se conceden a `authenticated`. `subscription_payments` se escribe antes de llamar a Wompi y los reintentos reutilizan la referencia. El webhook `/api/webhooks/pagos` es solo un aviso: el estado se consulta en la API. Renovaciones, gracia y vencimientos corren en el cron de recordatorios. `PAGOS_ENABLED`, `PAGOS_MODO_PRUEBA` y `WOMPI_*` en `.env.example`. Detalle en `docs/FASE-19-DISEÑO.md`.
+- **PWA y agenda sin conexión (Fase 16):** `public/sw.js` guarda solo `/offline` y sus archivos estáticos; nunca añadir páginas del panel, RSC ni API. La agenda de hoy vive en `localStorage` por usuario (`src/lib/offline/agendaCache.ts`). Todo cierre de sesión usa `FormularioCerrarSesion`, que la borra. Se prueba con `npm run build` y `npm run test:pwa`. Detalle en `docs/FASE-16-DISEÑO.md`.
 - **Helpers de runtime:** `conUsuario` y `conAnonimo` usan `sql.begin()`, `set_config` parametrizado y `SET LOCAL ROLE`; `conRecordatorios` usa `SET LOCAL ROLE recordatorios_worker` sin claims y solo para la cola del cron. No los reemplaces por filtros de aplicación. Con `postgres@4.3.0`, `tx` no expone `options` y Drizzle lo necesita: `dbDeTransaccion` adjunta `sql.options` al cliente de la transacción. No retires ese ajuste sin actualizar `postgres` y volver a pasar `npm run test:db`.
 - `SUPABASE_SERVICE_ROLE_KEY` solo puede usarse en código de servidor para administración de Auth (invitaciones) o tareas expresamente justificadas; nunca en componentes cliente ni para saltarse RLS en CRUD.
 - Las tablas no se exponen a `anon`. Las lecturas y escrituras públicas (negocio público, disponibilidad, crear/cancelar/reprogramar cita) se hacen con funciones SQL `SECURITY DEFINER` con `search_path` fijado, permisos mínimos y `EXECUTE` otorgado solo al rol necesario.
@@ -112,6 +113,7 @@ Gestor de paquetes único: **npm** (no mezclar con pnpm/yarn). Los scripts se cr
 | `npm run test:watch` | Desarrollo de unitarias | — |
 | `npm run test:db` | Cambios de esquema, RLS, RPC, recordatorios | Base de desarrollo y variables de test |
 | `npm run test:e2e` | Cambios de flujos o antes de PR importante | Base migrada, Playwright y app arrancable |
+| `npm run test:pwa` | Cambios en service worker, `/offline` o cierre de sesión | `npm run build` previo y base migrada |
 | `npm run format` / `npm run format:check` | Formatear / verificar formato | — |
 | `npm run db:generate` | Generar migración tras cambiar el esquema Drizzle | Variables de migración |
 | `npm run db:migrate` | Aplicar migraciones pendientes a una base de desarrollo | `MIGRATION_DATABASE_URL` |
