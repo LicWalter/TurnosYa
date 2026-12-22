@@ -4,11 +4,11 @@
 
 `subscriptions.plan` guarda lo contratado. Los límites, canales y funciones dependen del **plan efectivo**, que se calcula con el estado y `periodo_actual_fin`:
 
-| Estado | Con fecha de fin | Sin fecha de fin |
-| --- | --- | --- |
-| `prueba`, `cancelada` | Hasta esa fecha | `prueba` sigue vigente; `cancelada` pasa a Gratis |
-| `activa`, `gracia` | Hasta 5 días después (120 horas exactas) | Sigue vigente |
-| `vencida` | Gratis | Gratis |
+| Estado                | Con fecha de fin                         | Sin fecha de fin                                  |
+| --------------------- | ---------------------------------------- | ------------------------------------------------- |
+| `prueba`, `cancelada` | Hasta esa fecha                          | `prueba` sigue vigente; `cancelada` pasa a Gratis |
+| `activa`, `gracia`    | Hasta 5 días después (120 horas exactas) | Sigue vigente                                     |
+| `vencida`             | Gratis                                   | Gratis                                            |
 
 La regla está en `calcularPlanEfectivo` (`src/features/suscripcion/derechos.ts`) y en `private.plan_efectivo` (`0021_plan_efectivo.sql`). Una prueba de integración compara las dos en 150 combinaciones de plan, estado y borde. Quien cambie una debe cambiar la otra.
 
