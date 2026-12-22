@@ -56,6 +56,7 @@ export default defineConfig({
       // cron procesa la cola sin llamar a Resend ni enviar correos reales.
       CORREOS_MODO_PRUEBA: "true",
       WHATSAPP_MODO_PRUEBA: "true",
+      PUSH_MODO_PRUEBA: "true",
       PAGOS_ENABLED: "true",
       PAGOS_MODO_PRUEBA: "true",
       CRON_SECRET: "e2e-cron-secret-turnoya",
