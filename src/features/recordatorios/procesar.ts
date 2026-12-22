@@ -15,6 +15,7 @@ import {
   type AdaptadorWhatsapp,
   type ResultadoEnvioWhatsapp,
 } from "@/lib/whatsapp";
+import { construirEnlaceGestion } from "@/features/reservas/enlace";
 import { construirMensajeCorreoRecordatorio } from "./canales";
 import {
   esquemaRecordatorioReclamado,
@@ -130,14 +131,14 @@ export async function marcarRecordatorioOmitido(
   return filaBooleana(resultado);
 }
 
-export async function registrarTokenWhatsapp(
+export async function registrarTokenGestion(
   db: BaseDatos,
   id: string,
   tokenHash: string,
   ahora: Date,
 ): Promise<boolean> {
   const resultado = await db.execute(
-    sql`select public.registrar_token_whatsapp(
+    sql`select public.registrar_token_gestion(
       ${id}::uuid,
       ${tokenHash}::text,
       ${ahora.toISOString()}::timestamptz
@@ -251,7 +252,7 @@ async function procesarRecordatorioWhatsapp(
   let tokenRegistrado = false;
   try {
     tokenRegistrado = await conRecordatorios((db) =>
-      registrarTokenWhatsapp(db, recordatorio.id, tokenHash, ahora),
+      registrarTokenGestion(db, recordatorio.id, tokenHash, ahora),
     );
   } catch {
     resumen.errores += 1;
@@ -341,7 +342,27 @@ async function procesarRecordatorioCorreo(
   adaptador: AdaptadorCorreo,
   resumen: ResumenProcesamiento,
 ): Promise<void> {
-  const mensaje = construirMensajeCorreoRecordatorio(recordatorio);
+  // Si el enlace no se puede registrar, el aviso sale igual pero sin enlace.
+  let enlace: string | null = null;
+  const token = generarTokenWhatsapp();
+  const candidato = construirEnlaceGestion(recordatorio.negocio_slug, token);
+  if (candidato) {
+    try {
+      const registrado = await conRecordatorios((db) =>
+        registrarTokenGestion(
+          db,
+          recordatorio.id,
+          hashTokenWhatsapp(token),
+          ahora,
+        ),
+      );
+      enlace = registrado ? candidato : null;
+    } catch {
+      enlace = null;
+    }
+  }
+
+  const mensaje = construirMensajeCorreoRecordatorio(recordatorio, enlace);
   if (!mensaje) {
     try {
       const actualizado = await conRecordatorios((db) =>

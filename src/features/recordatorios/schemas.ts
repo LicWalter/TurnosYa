@@ -35,6 +35,7 @@ export const esquemaRecordatorioReclamado = z.object({
   tipo: z.enum(TIPOS_RECORDATORIO),
   intentos: z.number().int().positive(),
   negocio_nombre: z.string().min(1),
+  negocio_slug: z.string().min(1),
   cliente_nombre: z.string(),
   cliente_correo: z.string().nullable(),
   cliente_telefono: z.string(),

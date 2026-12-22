@@ -86,6 +86,15 @@ export type OpcionesDisponibilidadEntrada = z.infer<
 const PATRON_INSTANTE_ISO =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/;
 
+/** Instante ISO con zona explícita. */
+export const instanteIso = z
+  .string({ error: "La hora de la cita no es válida." })
+  .refine(
+    (valor) =>
+      PATRON_INSTANTE_ISO.test(valor) && !Number.isNaN(Date.parse(valor)),
+    { error: "La hora de la cita no es válida." },
+  );
+
 const MENSAJE_TELEFONO =
   "Escribe un número de teléfono colombiano de 10 dígitos.";
 const MENSAJE_NOMBRE_CLIENTE =
@@ -132,13 +141,7 @@ export type DatosClienteReserva = z.infer<typeof esquemaDatosClienteReserva>;
 export const esquemaCrearReserva = z.object({
   servicioId,
   miembroId: miembroId.nullable().optional(),
-  inicio: z
-    .string({ error: "La hora de la cita no es válida." })
-    .refine(
-      (valor) =>
-        PATRON_INSTANTE_ISO.test(valor) && !Number.isNaN(Date.parse(valor)),
-      { error: "La hora de la cita no es válida." },
-    ),
+  inicio: instanteIso,
   cliente: esquemaDatosClienteReserva,
   idempotencia: z
     .string({ error: "La clave de idempotencia no es válida." })

@@ -506,6 +506,55 @@ export const webhookEvents = pgTable(
   ],
 );
 
+/** Avisos al dueño: evento visible en la app y cola de correo (Fase 15). */
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    appointmentId: uuid("appointment_id").notNull(),
+    tipo: text("tipo").notNull(),
+    inicio: timestamp("inicio", { withTimezone: true, mode: "date" }).notNull(),
+    inicioAnterior: timestamp("inicio_anterior", {
+      withTimezone: true,
+      mode: "date",
+    }),
+    leidaEn: timestamp("leida_en", { withTimezone: true, mode: "date" }),
+    correoEstado: text("correo_estado").notNull().default("programado"),
+    correoIntentos: integer("correo_intentos").notNull().default(0),
+    correoProximoIntento: timestamp("correo_proximo_intento", {
+      withTimezone: true,
+      mode: "date",
+    }),
+    correoError: text("correo_error"),
+    ...marcasDeTiempo(),
+  },
+  (t) => [
+    check(
+      "notifications_tipo_check",
+      sql`${t.tipo} IN ('cancelada', 'reprogramada')`,
+    ),
+    check(
+      "notifications_correo_estado_check",
+      sql`${t.correoEstado} IN ('programado', 'procesando', 'enviado', 'fallido', 'omitido')`,
+    ),
+    check("notifications_correo_intentos_check", sql`${t.correoIntentos} >= 0`),
+    foreignKey({
+      name: "notifications_appointment_fk",
+      columns: [t.appointmentId, t.businessId],
+      foreignColumns: [appointments.id, appointments.businessId],
+    }).onDelete("cascade"),
+    index("notifications_business_id_creado_en_idx").on(
+      t.businessId,
+      t.creadoEn,
+    ),
+    index("notifications_correo_estado_idx").on(t.correoEstado, t.creadoEn),
+    index("notifications_appointment_id_idx").on(t.appointmentId),
+  ],
+);
+
 export type Negocio = typeof businesses.$inferSelect;
 export type NuevoNegocio = typeof businesses.$inferInsert;
 export type Miembro = typeof members.$inferSelect;

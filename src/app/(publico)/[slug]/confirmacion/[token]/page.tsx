@@ -136,6 +136,17 @@ export default async function PaginaConfirmacion({
         >
           Agregar al calendario (.ics)
         </a>
+        {confirmada ? (
+          <Link
+            href={`/${cita.negocio.slug}/cita/${tokenNormalizado}`}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "lg" }),
+              "w-full",
+            )}
+          >
+            Cancelar o cambiar la hora
+          </Link>
+        ) : null}
         <Link
           href={`/${cita.negocio.slug}/reservar`}
           className={cn(

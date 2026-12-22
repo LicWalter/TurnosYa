@@ -7,8 +7,8 @@ import {
 } from "./schemas";
 
 /**
- * Construye el correo del recordatorio (sin enlaces de gestión: quedan fuera
- * de la Fase 13). Todo el texto está en español y la fecha se muestra en hora
+ * Construye el correo del recordatorio con el enlace para cancelar o
+ * reprogramar, si la app tiene una URL pública. Todo el texto está en español y la fecha se muestra en hora
  * local de Colombia.
  */
 
@@ -41,6 +41,7 @@ function nombreParaSaludo(nombre: string): string {
 
 export function construirMensajeCorreoRecordatorio(
   recordatorio: RecordatorioReclamado,
+  enlaceGestion: string | null = null,
 ): CorreoSalida | null {
   if (!esCorreoValido(recordatorio.cliente_correo)) {
     return null;
@@ -56,7 +57,12 @@ export function construirMensajeCorreoRecordatorio(
     `Profesional: ${recordatorio.profesional_nombre}`,
     `Fecha y hora: ${fecha} (hora de Colombia)`,
     "",
-    "Si no puedes asistir, comunícate con el negocio.",
+    ...(enlaceGestion
+      ? [
+          "Para cancelar o cambiar la hora de tu cita, entra aquí:",
+          enlaceGestion,
+        ]
+      : ["Si no puedes asistir, comunícate con el negocio."]),
   ];
 
   return {

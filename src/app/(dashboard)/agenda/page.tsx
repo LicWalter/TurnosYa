@@ -3,6 +3,8 @@ import { CargandoSeccion } from "@/components/layout/EstadosCarga";
 import { AgendaPanel } from "@/features/agenda/components/AgendaPanel";
 import { consultarAgenda } from "@/features/agenda/queries";
 import { esquemaConsultaAgenda } from "@/features/agenda/schemas";
+import { Novedades } from "@/features/notificaciones/components/Novedades";
+import { listarNovedades } from "@/features/notificaciones/queries";
 import { requerirContextoNegocio } from "@/features/negocio/queries";
 import { fechaLocalBogota } from "@/lib/fechas";
 
@@ -26,24 +28,25 @@ async function ContenidoAgenda({ searchParams }: AgendaPageProps) {
     : fechaLocalBogota(new Date());
   const vista = validado.success ? validado.data.vista : "dia";
 
-  const agendaInicial = await consultarAgenda(
-    usuario.id,
-    contexto,
-    fecha,
-    vista,
-  );
+  const [agendaInicial, novedades] = await Promise.all([
+    consultarAgenda(usuario.id, contexto, fecha, vista),
+    listarNovedades(usuario.id, contexto),
+  ]);
 
   return (
-    <AgendaPanel
-      agendaInicial={agendaInicial}
-      contextoAgenda={{
-        negocioId: contexto.negocioId,
-        rol: contexto.rol,
-        nombreNegocio: contexto.nombreNegocio,
-        slug: contexto.slug,
-      }}
-      nombreUsuario={usuario.nombre}
-    />
+    <>
+      <Novedades novedades={novedades} />
+      <AgendaPanel
+        agendaInicial={agendaInicial}
+        contextoAgenda={{
+          negocioId: contexto.negocioId,
+          rol: contexto.rol,
+          nombreNegocio: contexto.nombreNegocio,
+          slug: contexto.slug,
+        }}
+        nombreUsuario={usuario.nombre}
+      />
+    </>
   );
 }
 

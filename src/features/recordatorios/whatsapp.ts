@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { BaseDatos } from "@/lib/db";
 import { formatearFechaHoraBogota } from "@/lib/fechas";
+import { construirEnlaceGestion } from "@/features/reservas/enlace";
 import { normalizarTelefonoColombiano } from "@/lib/telefono";
 import type { MensajeWhatsapp } from "@/lib/whatsapp";
 import type { RecordatorioReclamado, TipoRecordatorio } from "./schemas";
@@ -28,6 +29,8 @@ const VARIABLES_PLANTILLA: Record<TipoRecordatorio, string> = {
 };
 
 const IDIOMA_POR_DEFECTO = "es_CO";
+/** Meta no admite parámetros vacíos. */
+const SIN_ENLACE_GESTION = "escríbele al negocio";
 
 /** Nombre de plantilla aprobada para el tipo de recordatorio. */
 export function obtenerPlantillaWhatsapp(tipo: TipoRecordatorio): string {
@@ -51,7 +54,7 @@ function nombreParaSaludo(nombre: string): string {
 }
 
 /**
- * Construye el mensaje de plantilla con los cinco parámetros del cuerpo y los
+ * Construye el mensaje de plantilla con los seis parámetros del cuerpo y los
  * dos botones de respuesta rápida. El token opaco viaja en el payload del
  * botón, nunca el id interno de la cita.
  */
@@ -81,6 +84,8 @@ export function construirMensajeWhatsappRecordatorio(
       recordatorio.servicio_nombre,
       recordatorio.profesional_nombre,
       `${fecha} (hora de Colombia)`,
+      construirEnlaceGestion(recordatorio.negocio_slug, token) ??
+        SIN_ENLACE_GESTION,
     ],
     botones: [
       { id: `confirmar:${token}`, titulo: "Confirmar" },

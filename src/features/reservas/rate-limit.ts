@@ -28,8 +28,12 @@ export function obtenerIpCliente(headers: Headers): string {
  * caracteres sobre el slug y la IP. La base de datos exige ese formato y nunca
  * recibe la IP en claro.
  */
-export function construirClaveLimite(slug: string, ip: string): string {
+export function construirClaveLimite(
+  slug: string,
+  ip: string,
+  ambito: "reservas" | "gestion" = "reservas",
+): string {
   return createHash("sha256")
-    .update(`turnoya:reservas:${slug}:${ip}`)
+    .update(`turnoya:${ambito}:${slug}:${ip}`)
     .digest("hex");
 }
