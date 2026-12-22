@@ -2,7 +2,7 @@
 
 Agenda de citas y recordatorios para negocios de servicios en Colombia.
 
-Las fases 1 a 15 incluyen la base del proyecto, la base de datos con RLS estricta, el
+Las fases 1 a 15, 18 y 20 a 22 incluyen la base del proyecto, la base de datos con RLS estricta, el
 acceso de dueños con registro, inicio de sesión, onboarding y shell protegido del panel, la
 gestión de servicios (crear, listar, editar y activar/desactivar con duración y precio), la
 gestión del equipo (miembros, roles, servicios asignados, límite de profesionales por plan e
@@ -19,7 +19,9 @@ por el dueño, y los recordatorios por correo (confirmación, 24 h y 2 h antes) 
 atómica, reintentos con backoff, cancelación al cerrar la cita y procesamiento cada 5
 minutos mediante `pg_cron`/`pg_net` y Supabase Vault. En planes pagos los avisos salen por
 WhatsApp si el cliente lo autorizó, con botones Confirmar/Cancelar y correo de respaldo. El cliente puede cancelar o cambiar la
-hora desde un enlace sin crear cuenta, y el dueño recibe el aviso.
+hora desde un enlace sin crear cuenta, y el dueño recibe el aviso. También están los límites
+por plan, los reportes, la landing con precios, y la política de privacidad con registro de
+consentimientos y borrado de clientes y negocios.
 Las funcionalidades posteriores llegan en fases posteriores.
 
 ## Desarrollo local

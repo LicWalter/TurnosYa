@@ -450,6 +450,14 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 - **Cómo verificar:** la reserva no se crea sin autorización de datos; el consentimiento queda registrado con versión y fecha; el dueño puede eliminar/anonymizar un cliente sin romper citas históricas ni reportes agregados; la eliminación de negocio/cuenta desactiva acceso y programa el borrado según política; enlaces de privacidad visibles en reserva, landing y panel; pruebas de RLS tras anonimización.
 - **Qué queda fuera:** asesoría jurídica formal, contratos con encargados y transferencias internacionales más allá de documentar proveedores.
 
+#### Verificación de la Fase 22 - 22 de diciembre de 2026
+
+- [x] Migración `0022_datos_personales.sql` ensayada con ROLLBACK y aplicada a `turnoya-dev`.
+- [x] `tests/integration/datos-personales.test.ts` 5/5. Regresión de integración: 157/157, repitiendo aparte una prueba corregida.
+- [x] E2E de datos personales, acceso, equipo, horarios, servicios, landing, clientes, página pública y agenda: 15/15, repitiendo aparte dos pruebas corregidas.
+- [x] `npm run lint`, `npm run typecheck`, `npm run test` (172/172) y `npm run build` en verde.
+- [ ] Pendiente: revisión jurídica de los textos y datos del responsable en `src/config/legal.ts`. Diseño en `docs/FASE-22-DISEÑO.md`.
+
 ### Fase 23 — Observabilidad, CI, despliegue y beta
 
 - **Objetivo:** operar con visibilidad, desplegar a producción y cerrar el MVP con pruebas de regresión.
