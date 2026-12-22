@@ -366,6 +366,35 @@ export async function llenarCupoE2E(
   `;
 }
 
+/**
+ * Citas cerradas en este momento y en los 20 días anteriores: cada quinta es
+ * una inasistencia y las demás suman un precio final creciente.
+ */
+export async function sembrarCitasCerradasE2E(datos: {
+  businessId: string;
+  memberId: string;
+  serviceId: string;
+}): Promise<void> {
+  const sql = obtenerSqlMigracion();
+  await sql`
+    insert into public.appointments (
+      business_id, customer_id, member_id, service_id, servicio_nombre,
+      duracion_min, precio_centavos, precio_final_centavos, inicio, fin, estado
+    )
+    select ${datos.businessId}::uuid, c.id, ${datos.memberId}::uuid,
+           ${datos.serviceId}::uuid, 'Corte E2E', 30, 5000000,
+           case when n % 5 = 4 then null else 3000000 + n * 100000 end,
+           now() - make_interval(days => n),
+           now() - make_interval(days => n) + interval '30 minutes',
+           case when n % 5 = 4 then 'no_asistio' else 'atendida' end
+      from generate_series(0, 19) as n
+      cross join (
+        select id from public.customers
+         where business_id = ${datos.businessId}::uuid limit 1
+      ) as c
+  `;
+}
+
 export async function cerrarConexionE2E(): Promise<void> {
   if (sqlMigracion) {
     await sqlMigracion.end();
