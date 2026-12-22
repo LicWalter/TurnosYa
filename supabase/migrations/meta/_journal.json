@@ -134,6 +134,13 @@
       "when": 1797926400000,
       "tag": "0018_recordatorios",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798012800000,
+      "tag": "0019_whatsapp",
+      "breakpoints": true
     }
   ]
 }

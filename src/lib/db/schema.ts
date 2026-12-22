@@ -310,6 +310,14 @@ export const appointments = pgTable(
     estado: text("estado").notNull().default("confirmada"),
     origen: text("origen").notNull().default("publico"),
     idempotencyKey: text("idempotency_key"),
+    // Respuesta del cliente por botones de WhatsApp (Fase 14). «Confirmar»
+    // registra aquí la respuesta sin cambiar `estado`; «Cancelar» además pasa
+    // la cita a `cancelada`.
+    respuestaCliente: text("respuesta_cliente"),
+    respondidoEn: timestamp("respondido_en", {
+      withTimezone: true,
+      mode: "date",
+    }),
     ...marcasDeTiempo(),
   },
   (t) => [
@@ -336,6 +344,10 @@ export const appointments = pgTable(
     check(
       "appointments_origen_check",
       sql`${t.origen} IN ('publico', 'panel')`,
+    ),
+    check(
+      "appointments_respuesta_cliente_check",
+      sql`${t.respuestaCliente} IS NULL OR ${t.respuestaCliente} IN ('confirmada', 'cancelada')`,
     ),
     foreignKey({
       name: "appointments_customer_fk",
@@ -466,6 +478,7 @@ export const webhookEvents = pgTable(
     payload: jsonb("payload")
       .notNull()
       .default(sql`'{}'::jsonb`),
+    resultado: jsonb("resultado"),
     recibidoEn: timestamp("recibido_en", {
       withTimezone: true,
       mode: "date",

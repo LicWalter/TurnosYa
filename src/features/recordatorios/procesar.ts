@@ -6,6 +6,15 @@ import {
   type AdaptadorCorreo,
   type ResultadoEnvioCorreo,
 } from "@/lib/email";
+import { normalizarTelefonoColombiano } from "@/lib/telefono";
+import {
+  adaptadorWhatsappPorDefecto,
+  generarTokenWhatsapp,
+  hashTokenWhatsapp,
+  whatsappHabilitado,
+  type AdaptadorWhatsapp,
+  type ResultadoEnvioWhatsapp,
+} from "@/lib/whatsapp";
 import { construirMensajeCorreoRecordatorio } from "./canales";
 import {
   esquemaRecordatorioReclamado,
@@ -13,15 +22,21 @@ import {
   MAX_LOTE_RECORDATORIOS,
   type RecordatorioReclamado,
 } from "./schemas";
+import { construirMensajeWhatsappRecordatorio } from "./whatsapp";
 
 /**
- * Procesamiento de la cola de recordatorios por correo.
+ * Procesamiento de la cola de recordatorios (correo y WhatsApp).
  *
  * Política de reintentos: hasta 4 intentos en total. Si un envío falla de
  * forma reintentable, vuelve a `programado` con espera de 5, 15 y 60 minutos
  * según el intento fallido. Un fallo no reintentable o el cuarto intento deja
  * la fila en `fallido` sin `proximo_intento`. Los fallos de una fila nunca
  * interrumpen el resto del lote.
+ *
+ * WhatsApp solo se intenta en planes pagos, con `WHATSAPP_ENABLED=true` y
+ * consentimiento del cliente. Si se omite o falla definitivamente y el cliente
+ * tiene correo, se programa un correo de respaldo inmediato para el mismo
+ * tipo de aviso.
  */
 
 export const MAX_INTENTOS_RECORDATORIO = 4;
@@ -115,10 +130,41 @@ export async function marcarRecordatorioOmitido(
   return filaBooleana(resultado);
 }
 
+export async function registrarTokenWhatsapp(
+  db: BaseDatos,
+  id: string,
+  tokenHash: string,
+  ahora: Date,
+): Promise<boolean> {
+  const resultado = await db.execute(
+    sql`select public.registrar_token_whatsapp(
+      ${id}::uuid,
+      ${tokenHash}::text,
+      ${ahora.toISOString()}::timestamptz
+    ) as ok`,
+  );
+  return filaBooleana(resultado);
+}
+
+export async function programarCorreoRespaldo(
+  db: BaseDatos,
+  id: string,
+  ahora: Date,
+): Promise<boolean> {
+  const resultado = await db.execute(
+    sql`select public.programar_correo_respaldo(
+      ${id}::uuid,
+      ${ahora.toISOString()}::timestamptz
+    ) as ok`,
+  );
+  return filaBooleana(resultado);
+}
+
 export interface OpcionesProcesamiento {
   ahora?: Date;
   limite?: number;
   adaptador?: AdaptadorCorreo;
+  adaptadorWhatsapp?: AdaptadorWhatsapp;
 }
 
 export interface ResumenProcesamiento {
@@ -127,7 +173,239 @@ export interface ResumenProcesamiento {
   reintentos: number;
   fallidos: number;
   omitidos: number;
+  respaldos: number;
   errores: number;
+}
+
+function motivoOmitirWhatsapp(
+  recordatorio: RecordatorioReclamado,
+): string | null {
+  if (!whatsappHabilitado()) {
+    return "whatsapp_deshabilitado";
+  }
+  if (!recordatorio.cliente_autoriza_whatsapp) {
+    return "sin_consentimiento_whatsapp";
+  }
+  if (!normalizarTelefonoColombiano(recordatorio.cliente_telefono)) {
+    return "sin_whatsapp";
+  }
+  if (recordatorio.plan === "gratis") {
+    return "plan_sin_whatsapp";
+  }
+  return null;
+}
+
+async function crearRespaldoCorreo(
+  recordatorio: RecordatorioReclamado,
+  ahora: Date,
+  resumen: ResumenProcesamiento,
+): Promise<void> {
+  try {
+    const creado = await conRecordatorios((db) =>
+      programarCorreoRespaldo(db, recordatorio.id, ahora),
+    );
+    if (creado) {
+      resumen.respaldos += 1;
+    }
+  } catch {
+    resumen.errores += 1;
+  }
+}
+
+async function omitirRecordatorioConRespaldo(
+  recordatorio: RecordatorioReclamado,
+  motivo: string,
+  ahora: Date,
+  resumen: ResumenProcesamiento,
+): Promise<void> {
+  try {
+    const actualizado = await conRecordatorios((db) =>
+      marcarRecordatorioOmitido(db, recordatorio.id, motivo),
+    );
+    if (!actualizado) {
+      resumen.errores += 1;
+      return;
+    }
+    resumen.omitidos += 1;
+  } catch {
+    resumen.errores += 1;
+    return;
+  }
+  await crearRespaldoCorreo(recordatorio, ahora, resumen);
+}
+
+async function procesarRecordatorioWhatsapp(
+  recordatorio: RecordatorioReclamado,
+  ahora: Date,
+  adaptador: AdaptadorWhatsapp,
+  resumen: ResumenProcesamiento,
+): Promise<void> {
+  const motivo = motivoOmitirWhatsapp(recordatorio);
+  if (motivo) {
+    await omitirRecordatorioConRespaldo(recordatorio, motivo, ahora, resumen);
+    return;
+  }
+
+  const token = generarTokenWhatsapp();
+  const tokenHash = hashTokenWhatsapp(token);
+  let tokenRegistrado = false;
+  try {
+    tokenRegistrado = await conRecordatorios((db) =>
+      registrarTokenWhatsapp(db, recordatorio.id, tokenHash, ahora),
+    );
+  } catch {
+    resumen.errores += 1;
+    return;
+  }
+  if (!tokenRegistrado) {
+    await omitirRecordatorioConRespaldo(
+      recordatorio,
+      "token_no_registrado",
+      ahora,
+      resumen,
+    );
+    return;
+  }
+
+  const mensaje = construirMensajeWhatsappRecordatorio(recordatorio, token);
+  if (!mensaje) {
+    await omitirRecordatorioConRespaldo(
+      recordatorio,
+      "sin_whatsapp",
+      ahora,
+      resumen,
+    );
+    return;
+  }
+
+  let resultado: ResultadoEnvioWhatsapp;
+  try {
+    resultado = await adaptador.enviar(mensaje);
+  } catch {
+    resultado = { ok: false, codigo: "error_red", reintentable: true };
+  }
+
+  if (resultado.ok) {
+    try {
+      const actualizado = await conRecordatorios((db) =>
+        marcarRecordatorioEnviado(db, recordatorio.id, ahora),
+      );
+      if (actualizado) {
+        resumen.enviados += 1;
+      } else {
+        resumen.errores += 1;
+      }
+    } catch {
+      resumen.errores += 1;
+    }
+    return;
+  }
+
+  const reintento = calcularReintento(
+    recordatorio.intentos,
+    ahora,
+    resultado.reintentable,
+  );
+  if (reintento.estado === "programado") {
+    resumen.reintentos += 1;
+  } else {
+    resumen.fallidos += 1;
+  }
+
+  let marcado = false;
+  try {
+    marcado = await conRecordatorios((db) =>
+      marcarRecordatorioFallido(
+        db,
+        recordatorio.id,
+        resultado.codigo,
+        reintento.proximoIntento,
+      ),
+    );
+  } catch {
+    marcado = false;
+  }
+  if (!marcado) {
+    resumen.errores += 1;
+    return;
+  }
+
+  if (reintento.estado === "fallido") {
+    await crearRespaldoCorreo(recordatorio, ahora, resumen);
+  }
+}
+
+async function procesarRecordatorioCorreo(
+  recordatorio: RecordatorioReclamado,
+  ahora: Date,
+  adaptador: AdaptadorCorreo,
+  resumen: ResumenProcesamiento,
+): Promise<void> {
+  const mensaje = construirMensajeCorreoRecordatorio(recordatorio);
+  if (!mensaje) {
+    try {
+      const actualizado = await conRecordatorios((db) =>
+        marcarRecordatorioOmitido(db, recordatorio.id, "sin_correo"),
+      );
+      if (actualizado) {
+        resumen.omitidos += 1;
+      } else {
+        resumen.errores += 1;
+      }
+    } catch {
+      resumen.errores += 1;
+    }
+    return;
+  }
+
+  let resultado: ResultadoEnvioCorreo;
+  try {
+    resultado = await adaptador.enviar(mensaje);
+  } catch {
+    resultado = { ok: false, codigo: "error_red", reintentable: true };
+  }
+
+  if (resultado.ok) {
+    try {
+      const actualizado = await conRecordatorios((db) =>
+        marcarRecordatorioEnviado(db, recordatorio.id, ahora),
+      );
+      if (actualizado) {
+        resumen.enviados += 1;
+      } else {
+        resumen.errores += 1;
+      }
+    } catch {
+      resumen.errores += 1;
+    }
+    return;
+  }
+
+  const reintento = calcularReintento(
+    recordatorio.intentos,
+    ahora,
+    resultado.reintentable,
+  );
+  if (reintento.estado === "programado") {
+    resumen.reintentos += 1;
+  } else {
+    resumen.fallidos += 1;
+  }
+  try {
+    const actualizado = await conRecordatorios((db) =>
+      marcarRecordatorioFallido(
+        db,
+        recordatorio.id,
+        resultado.codigo,
+        reintento.proximoIntento,
+      ),
+    );
+    if (!actualizado) {
+      resumen.errores += 1;
+    }
+  } catch {
+    resumen.errores += 1;
+  }
 }
 
 export async function procesarRecordatoriosPendientes(
@@ -140,6 +418,8 @@ export async function procesarRecordatoriosPendientes(
     MAX_LOTE_RECORDATORIOS,
   );
   const adaptador = opciones.adaptador ?? adaptadorCorreoPorDefecto();
+  const adaptadorWhatsapp =
+    opciones.adaptadorWhatsapp ?? adaptadorWhatsappPorDefecto();
 
   const resumen: ResumenProcesamiento = {
     reclamados: 0,
@@ -147,6 +427,7 @@ export async function procesarRecordatoriosPendientes(
     reintentos: 0,
     fallidos: 0,
     omitidos: 0,
+    respaldos: 0,
     errores: 0,
   };
 
@@ -156,70 +437,15 @@ export async function procesarRecordatoriosPendientes(
   resumen.reclamados = reclamados.length;
 
   for (const recordatorio of reclamados) {
-    const mensaje = construirMensajeCorreoRecordatorio(recordatorio);
-    if (!mensaje) {
-      try {
-        const actualizado = await conRecordatorios((db) =>
-          marcarRecordatorioOmitido(db, recordatorio.id, "sin_correo"),
-        );
-        if (actualizado) {
-          resumen.omitidos += 1;
-        } else {
-          resumen.errores += 1;
-        }
-      } catch {
-        resumen.errores += 1;
-      }
-      continue;
-    }
-
-    let resultado: ResultadoEnvioCorreo;
-    try {
-      resultado = await adaptador.enviar(mensaje);
-    } catch {
-      resultado = { ok: false, codigo: "error_red", reintentable: true };
-    }
-
-    if (resultado.ok) {
-      try {
-        const actualizado = await conRecordatorios((db) =>
-          marcarRecordatorioEnviado(db, recordatorio.id, ahora),
-        );
-        if (actualizado) {
-          resumen.enviados += 1;
-        } else {
-          resumen.errores += 1;
-        }
-      } catch {
-        resumen.errores += 1;
-      }
-      continue;
-    }
-
-    const reintento = calcularReintento(
-      recordatorio.intentos,
-      ahora,
-      resultado.reintentable,
-    );
-    if (reintento.estado === "programado") {
-      resumen.reintentos += 1;
-    } else {
-      resumen.fallidos += 1;
-    }
-    try {
-      const actualizado = await conRecordatorios((db) =>
-        marcarRecordatorioFallido(
-          db,
-          recordatorio.id,
-          resultado.codigo,
-          reintento.proximoIntento,
-        ),
+    if (recordatorio.canal === "whatsapp") {
+      await procesarRecordatorioWhatsapp(
+        recordatorio,
+        ahora,
+        adaptadorWhatsapp,
+        resumen,
       );
-      if (!actualizado) {
-        resumen.errores += 1;
-      }
-    } catch {
-      resumen.errores += 1;
+    } else {
+      await procesarRecordatorioCorreo(recordatorio, ahora, adaptador, resumen);
     }
   }
 
