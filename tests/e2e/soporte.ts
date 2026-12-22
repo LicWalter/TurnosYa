@@ -326,6 +326,46 @@ export async function insertarCitaE2E(datos: {
   return { citaId, clienteId };
 }
 
+/** Fija el plan del negocio de prueba, creando la suscripción si no existe. */
+export async function fijarPlanE2E(
+  businessId: string,
+  plan: "gratis" | "basico" | "pro",
+): Promise<void> {
+  const sql = obtenerSqlMigracion();
+  await sql.begin(async (tx) => {
+    await tx`delete from public.subscriptions where business_id = ${businessId}::uuid`;
+    await tx`
+      insert into public.subscriptions (business_id, plan, estado)
+      values (${businessId}::uuid, ${plan}, 'activa')
+    `;
+  });
+}
+
+/** Llena el cupo mensual con citas en días distintos, a las 20:00 de Bogotá. */
+export async function llenarCupoE2E(
+  datos: { businessId: string; memberId: string; serviceId: string },
+  cantidad: number,
+): Promise<void> {
+  const sql = obtenerSqlMigracion();
+  await sql`
+    insert into public.appointments (
+      business_id, customer_id, member_id, service_id, servicio_nombre,
+      duracion_min, precio_centavos, inicio, fin, estado
+    )
+    select ${datos.businessId}::uuid, c.id, ${datos.memberId}::uuid,
+           ${datos.serviceId}::uuid, 'Corte', 30, 5000000,
+           d.inicio, d.inicio + interval '30 minutes', 'confirmada'
+      from (
+        select date_trunc('day', now()) + make_interval(days => n, hours => 1) as inicio
+          from generate_series(2, ${cantidad + 1}::int) as n
+      ) as d
+      cross join (
+        select id from public.customers
+         where business_id = ${datos.businessId}::uuid limit 1
+      ) as c
+  `;
+}
+
 export async function cerrarConexionE2E(): Promise<void> {
   if (sqlMigracion) {
     await sqlMigracion.end();
