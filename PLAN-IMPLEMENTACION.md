@@ -435,6 +435,13 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 - **Cómo verificar:** Lighthouse móvil >90 en landing, `/[slug]` y `/[slug]/reservar` sobre build de producción; sin scroll horizontal a 360 px; botones y áreas táctiles ≥44 px; navegación por teclado y foco visible en los flujos principales; contraste correcto; `prefers-reduced-motion` respetado; una cuenta nueva ve checklist y puede completar configuración en menos de 10 minutos; E2E de humo de todos los enlaces.
 - **Qué queda fuera:** blog, SEO avanzado, campañas pagadas, contenido legal definitivo (Fase 22) y traducciones.
 
+#### Verificación de la Fase 21 - 22 de diciembre de 2026
+
+- [x] Lighthouse móvil sobre build de producción local: 100 en rendimiento y accesibilidad en `/`, `/precios`, `/[slug]` y `/[slug]/reservar`.
+- [x] `tests/unit/activacion.test.ts` y `tests/e2e/marketing.spec.ts` (enlaces, 44 px, sin desborde a 360 px, 404 y guía). Regresión E2E de agenda, acceso y marketing: 8/8.
+- [x] `npm run lint`, `npm run typecheck`, `npm run test` (170/170) y `npm run build` en verde.
+- [ ] Pendiente: medir con personas que la configuración toma menos de 10 minutos y repasar el teclado a mano. Diseño en `docs/FASE-21-DISEÑO.md`.
+
 ### Fase 22 — Cumplimiento legal y borrado de datos
 
 - **Objetivo:** cumplir Ley 1581 de 2012 en los flujos reales: autorización, privacidad, eliminación y tratamiento de datos.
