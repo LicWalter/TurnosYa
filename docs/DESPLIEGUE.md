@@ -23,12 +23,14 @@ Nada de esto se ha ejecutado todavía: es la lista para hacerlo.
 
 Variables de `.env.example`, con estas diferencias:
 
-| Variable                                                                                       | Producción                        |
-| ---------------------------------------------------------------------------------------------- | --------------------------------- |
-| `APP_URL`                                                                                      | URL pública con `https`           |
-| `MIGRATION_DATABASE_URL`                                                                       | No se configura: la app no la usa |
-| `INVITACIONES_MODO_PRUEBA`, `CORREOS_MODO_PRUEBA`, `WHATSAPP_MODO_PRUEBA`, `PAGOS_MODO_PRUEBA` | Vacías                            |
-| `CRON_SECRET`                                                                                  | Aleatoria, de 32 caracteres o más |
+| Variable                                                                                                           | Producción                        |
+| ------------------------------------------------------------------------------------------------------------------ | --------------------------------- |
+| `APP_URL`                                                                                                          | URL pública con `https`           |
+| `MIGRATION_DATABASE_URL`                                                                                           | No se configura: la app no la usa |
+| `INVITACIONES_MODO_PRUEBA`, `CORREOS_MODO_PRUEBA`, `WHATSAPP_MODO_PRUEBA`, `PAGOS_MODO_PRUEBA`, `PUSH_MODO_PRUEBA` | Vacías                            |
+| `CRON_SECRET`                                                                                                      | Aleatoria, de 32 caracteres o más |
+
+Para los avisos push, crear claves propias de producción con `npx web-push generate-vapid-keys`.
 
 En Supabase Auth, la URL del sitio y las de retorno (`/auth/callback`, `/auth/confirm`) deben usar el dominio público.
 
@@ -38,6 +40,7 @@ En Supabase Auth, la URL del sitio y las de retorno (`/auth/callback`, `/auth/co
 - [ ] Reserva desde un celular, con su correo de confirmación.
 - [ ] La cita aparece en la agenda sin recargar.
 - [ ] Cancelar desde el enlace y ver el aviso.
+- [ ] Instalar la app en un Android y un iPhone, activar los avisos y recibir el de una reserva.
 - [ ] `select status, return_message, start_time from cron.job_run_details order by start_time desc limit 10;` sin fallos, y `select status_code from net._http_response order by created desc limit 10;` con `200`.
 - [ ] Lighthouse móvil sobre el dominio público.
 

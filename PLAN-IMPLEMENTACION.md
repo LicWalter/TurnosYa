@@ -401,6 +401,12 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 - **Cómo verificar:** permiso solicitado solo tras acción explícita del dueño; suscripción válida recibe push de prueba; reserva/cancelación/reprogramación generan un solo push por evento; suscripción caducada (404/410) se elimina; sin permiso no hay error; cola con reintentos; limitación documentada en iOS (requiere app instalada); pruebas no envían push real.
 - **Qué queda fuera:** push para staff o clientes finales, mensajería dentro de la app y preferencias avanzadas por tipo.
 
+#### Verificación de la Fase 17 - 22 de diciembre de 2026
+
+- `0024_push.sql` ensayada con reversión y aplicada a `turnoya-dev`.
+- Unitarias 189/189; integración completa 176/176, incluidas las 7 de push; `test:pwa` 3/3; E2E de acceso, reserva, gestión, plan y marketing 8/8; lint, tipos, formato y build correctos.
+- El cifrado de `web-push` se comprobó descifrando un mensaje localmente. No se ha enviado ninguno real: faltan las claves VAPID y un teléfono.
+
 ### Fase 18 — Planes, límites y estado de suscripción
 
 - **Objetivo:** una única lógica de derechos por plan, aplicada en servidor y visible en el panel.
@@ -494,7 +500,7 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 ## 7. Decisiones que quedan para su fase (no bloquean empezar)
 
 1. Pasarela de pago colombiana (Wompi o Mercado Pago) y suscripción recurrente: antes de Fase 19.
-2. Librería Web Push y claves VAPID: antes de Fase 17.
+2. Resuelto: `web-push@4.0.0`. Faltan las claves VAPID de producción.
 3. Resuelto: Serwist se descartó y la Fase 16 usa un service worker propio.
 4. SDK o HTTP directo para Resend: antes de Fase 13 (propuesta: HTTP directo).
 5. Base de pruebas separada: en Fase 2 la prueba desde cero se ejecutó con autorización expresa sobre `turnoya-dev` reiniciando solo `public`, `private` y `drizzle`. Antes de CI/E2E se decidirá si se crea un proyecto o base de staging/pruebas separada.
