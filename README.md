@@ -2,7 +2,7 @@
 
 Agenda de citas y recordatorios para negocios de servicios en Colombia.
 
-Las fases 1 a 13 incluyen la base del proyecto, la base de datos con RLS estricta, el
+Las fases 1 a 14 incluyen la base del proyecto, la base de datos con RLS estricta, el
 acceso de dueños con registro, inicio de sesión, onboarding y shell protegido del panel, la
 gestión de servicios (crear, listar, editar y activar/desactivar con duración y precio), la
 gestión del equipo (miembros, roles, servicios asignados, límite de profesionales por plan e
@@ -17,7 +17,8 @@ animaciones que respetan `prefers-reduced-motion`, y los clientes del negocio co
 por nombre o teléfono, historial de citas, consentimientos y notas privadas editables solo
 por el dueño, y los recordatorios por correo (confirmación, 24 h y 2 h antes) con cola
 atómica, reintentos con backoff, cancelación al cerrar la cita y procesamiento cada 5
-minutos mediante `pg_cron`/`pg_net` y Supabase Vault.
+minutos mediante `pg_cron`/`pg_net` y Supabase Vault. En planes pagos los avisos salen por
+WhatsApp si el cliente lo autorizó, con botones Confirmar/Cancelar y correo de respaldo.
 Las funcionalidades posteriores llegan en fases posteriores.
 
 ## Desarrollo local
@@ -90,3 +91,11 @@ ruta a través de `pg_net` leyendo los secretos `turnoya_app_url` y
 producción se configuran `RESEND_API_KEY`, `EMAIL_FROM`, `CRON_SECRET`, una
 `APP_URL` pública y ambos secretos en Vault, sin `CORREOS_MODO_PRUEBA=true`. El
 detalle está en [el diseño de la Fase 13](docs/FASE-13-DISEÑO.md).
+
+### WhatsApp
+
+Con `WHATSAPP_ENABLED` distinto de `true`, todos los avisos salen por correo. En
+desarrollo, `WHATSAPP_MODO_PRUEBA=true` simula el envío sin llamar a Meta. El webhook
+`/api/webhooks/whatsapp` verifica la firma de Meta y procesa los botones. Las plantillas
+que hay que aprobar están en [PLANTILLAS-WHATSAPP](docs/PLANTILLAS-WHATSAPP.md) y el
+detalle en [el diseño de la Fase 14](docs/FASE-14-DISEÑO.md).

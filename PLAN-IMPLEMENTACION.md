@@ -341,7 +341,6 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 - [x] `tests/unit/recordatorios.test.ts` (11 pruebas) y `tests/unit/email.test.ts` (7 pruebas): reglas de 24 h/2 h con reloj falso, sin correo, textos, reintentos/backoff, adaptador Resend y `401`/`503` de la ruta. `tests/integration/recordatorios.test.ts` (11 pruebas): programación e idempotencia, Gratis sin correo, umbrales, cancelación anula pendientes, envío único con `enviado_en`, backoff 5/15/60 y fallo no bloqueante, fallo no reintentable, concurrencia con `SKIP LOCKED` y dos procesamientos simultáneos sin duplicados, ruta `401`/`200` sin PII, job en `cron.job` y privilegios de roles.
 - [x] `npm run lint`, `npm run typecheck`, `npm run test` (127/127 en 15 archivos), `npm run test:db` (117/117 en 12 archivos), `npm run test:e2e` (11/11), `npm run build` y `npm run format:check` en verde. Diseño en `docs/FASE-13-DISEÑO.md`.
 - [ ] Pendiente bloqueado por entorno: envío real de correo en staging y verificación de la llamada HTTP efectiva de `pg_cron`/`pg_net` a la ruta; requieren `RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL` pública de staging y los secretos `turnoya_app_url`/`turnoya_cron_secret` en Vault. En desarrollo todo se verificó en modo prueba o con adaptador falso, sin correos reales.
-- [ ] Fase 14 y posteriores no iniciadas; requieren confirmación expresa.
 
 ### Fase 14 — WhatsApp Cloud API y webhook
 
@@ -350,6 +349,14 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 - **Dependencias a instalar:** ninguna de npm; se usa `fetch` contra la API de Meta.
 - **Cómo verificar:** unitarias de firma `X-Hub-Signature-256` (válida, inválida, ausente) y de mapeo de botones; GET de verificación del webhook; replay del mismo evento no duplica efectos; «Confirmar» registra respuesta sin retroceder estado; «Cancelar» libera el horario y anula el recordatorio de 2 h; fallo de WhatsApp con correo disponible genera correo de respaldo; con `WHATSAPP_ENABLED=false` todo sigue funcionando por correo; prueba real en staging solo si Meta ya aprobó número y plantillas.
 - **Qué queda fuera:** envío masivo, marketing, respuestas libres fuera de botones y gestión de conversaciones.
+
+#### Verificación de la Fase 14 - 22 de diciembre de 2026
+
+- [x] Migración `0019_whatsapp.sql` aplicada a `turnoya-dev`, ensayada antes en una transacción revertida. Se corrigieron tres expresiones regulares truncadas, el nombre de la columna `event_id` y el cambio de tipo de retorno de `reclamar_recordatorios`; la cita se bloquea con `FOR UPDATE` al procesar un botón.
+- [x] `tests/unit/whatsapp.test.ts` (13) y `tests/integration/whatsapp.test.ts` (15): firma, botones, plantilla, adaptador, canal por plan, reintentos y respaldo, `WHATSAPP_ENABLED=false`, repetición de eventos, cancelación que libera el horario, aislamiento entre negocios y privilegios.
+- [x] `npm run lint`, `npm run typecheck`, `npm run test` (144/144), `npm run build`, `npm run format:check` y `npm run test:e2e` (11/11) en verde.
+- [x] `npm run test:db`: 130/132 en la corrida completa. Los dos fallos (un corte de conexión en `publico.test.ts` y un evento de Realtime que no llegó a tiempo en `agenda.test.ts`) no se repitieron al ejecutar esas suites por separado (4/4 y 13/13).
+- [ ] Pendiente externo: envío real, sujeto a la aprobación del número y las plantillas por Meta. Diseño en `docs/FASE-14-DISEÑO.md`.
 
 ### Fase 15 — Cancelar y reprogramar desde enlace tokenizado
 
