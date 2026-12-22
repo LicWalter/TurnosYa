@@ -422,6 +422,11 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 - **Cómo verificar:** dataset fijo con totales conocidos; unitarias de límites de día/mes/semana en Bogotá; canceladas no suman ingresos ni entran al denominador de inasistencia; solo citas `atendida` con `precio_final` suman; filtros de periodo; carga diferida del bloque de gráficos; staff y otro negocio no acceden; E2E de dueño con datos sembrados.
 - **Qué queda fuera:** comisiones/nómina, exportación a Excel/PDF, contabilidad y pronósticos.
 
+#### Verificación de la Fase 20 - 22 de diciembre de 2026
+
+- [x] `tests/unit/reportes.test.ts` (8), `tests/integration/reportes.test.ts` (3: totales, corte de mes, staff, otro negocio y plan) y `tests/e2e/reportes.spec.ts`.
+- [x] `npm run lint`, `npm run typecheck`, `npm run test` (168/168) y `npm run build` en verde. Sin migraciones ni dependencias nuevas. Diseño en `docs/FASE-20-DISEÑO.md`.
+
 ### Fase 21 — Landing, precios, onboarding guiado y pulido UX
 
 - **Objetivo:** captación y activación: landing, precios, guía de configuración y calidad móvil/accesibilidad.
