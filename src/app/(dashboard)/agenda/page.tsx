@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 import { CargandoSeccion } from "@/components/layout/EstadosCarga";
+import { GuiaInicio } from "@/features/activacion/components/GuiaInicio";
+import { obtenerPasosPendientes } from "@/features/activacion/queries";
 import { AgendaPanel } from "@/features/agenda/components/AgendaPanel";
 import { consultarAgenda } from "@/features/agenda/queries";
 import { esquemaConsultaAgenda } from "@/features/agenda/schemas";
@@ -13,7 +15,8 @@ interface AgendaPageProps {
 }
 
 async function ContenidoAgenda({ searchParams }: AgendaPageProps) {
-  const { usuario, contexto } = await requerirContextoNegocio();
+  const sesion = await requerirContextoNegocio();
+  const { usuario, contexto } = sesion;
   const parametros = await searchParams;
   const fechaParam =
     typeof parametros.fecha === "string" ? parametros.fecha : undefined;
@@ -28,13 +31,15 @@ async function ContenidoAgenda({ searchParams }: AgendaPageProps) {
     : fechaLocalBogota(new Date());
   const vista = validado.success ? validado.data.vista : "dia";
 
-  const [agendaInicial, novedades] = await Promise.all([
+  const [agendaInicial, novedades, pasos] = await Promise.all([
     consultarAgenda(usuario.id, contexto, fecha, vista),
     listarNovedades(usuario.id, contexto),
+    obtenerPasosPendientes(sesion),
   ]);
 
   return (
     <>
+      {pasos ? <GuiaInicio pasos={pasos} slug={contexto.slug} /> : null}
       <Novedades novedades={novedades} />
       <AgendaPanel
         agendaInicial={agendaInicial}
