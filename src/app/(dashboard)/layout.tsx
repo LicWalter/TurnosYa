@@ -1,9 +1,19 @@
+import type { Metadata, Viewport } from "next";
 import { Suspense, type ReactNode } from "react";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { CargandoPanel } from "@/components/layout/EstadosCarga";
 import { Header } from "@/components/layout/Header";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { RegistroServiceWorker } from "@/components/pwa/RegistroServiceWorker";
 import { requerirContextoNegocio } from "@/features/negocio/queries";
+
+// Solo el panel es instalable; la página pública de cada negocio no.
+export const metadata: Metadata = {
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "TurnoYa" },
+};
+
+export const viewport: Viewport = { themeColor: "#f5faf7" };
 
 async function PanelAutenticado({ children }: { children: ReactNode }) {
   const { contexto } = await requerirContextoNegocio();
@@ -31,6 +41,7 @@ async function PanelAutenticado({ children }: { children: ReactNode }) {
         </main>
       </div>
       <BottomNav />
+      <RegistroServiceWorker />
     </div>
   );
 }

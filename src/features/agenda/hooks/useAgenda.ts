@@ -54,12 +54,13 @@ export async function consultarAgendaCliente(
  * servidor; al cambiar de día o de vista se consulta la API del panel y la
  * caché se comparte con Realtime y las mutaciones optimistas.
  */
-export function useAgenda(agendaInicial: RespuestaAgenda) {
+export function useAgenda(agendaInicial: RespuestaAgenda, usuarioId: string) {
   const [fecha, setFecha] = useState(agendaInicial.fecha);
   const [vista, setVista] = useState<VistaAgenda>(agendaInicial.vista);
 
   const consulta = useQuery({
-    queryKey: ["agenda", fecha, vista],
+    // Con el usuario: la caché sobrevive al cierre de sesión en la pestaña.
+    queryKey: [...CLAVE_AGENDA, usuarioId, fecha, vista],
     queryFn: ({ signal }) => consultarAgendaCliente(fecha, vista, signal),
     initialData:
       fecha === agendaInicial.fecha && vista === agendaInicial.vista

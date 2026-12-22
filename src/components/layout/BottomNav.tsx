@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Ellipsis, LogOut } from "lucide-react";
-import { cerrarSesion } from "@/features/auth/actions";
+import { FormularioCerrarSesion } from "@/features/auth/components/FormularioCerrarSesion";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -118,7 +118,7 @@ export function BottomNav() {
           </nav>
 
           <div className="px-4 pt-2">
-            <form action={cerrarSesion}>
+            <FormularioCerrarSesion>
               <Button
                 type="submit"
                 variant="outline"
@@ -127,7 +127,7 @@ export function BottomNav() {
                 <LogOut className="size-4" aria-hidden="true" />
                 Cerrar sesión
               </Button>
-            </form>
+            </FormularioCerrarSesion>
           </div>
         </SheetContent>
       </Sheet>

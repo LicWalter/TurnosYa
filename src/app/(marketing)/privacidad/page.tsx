@@ -87,6 +87,10 @@ export default function PrivacidadPage() {
           Los de un negocio que pide su eliminación, {DIAS_PARA_BORRAR} días.
           Durante ese plazo el dueño puede arrepentirse. Después se borran.
         </li>
+        <li>
+          La agenda del día se guarda también en el dispositivo de quien usa el
+          panel, para verla sin internet. Se borra al cerrar sesión.
+        </li>
       </ul>
     </DocumentoLegal>
   );

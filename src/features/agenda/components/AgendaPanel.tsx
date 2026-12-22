@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CalendarDays,
   ChevronLeft,
@@ -17,6 +17,11 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { fechaLocalBogota, sumarDiasFechaLocal } from "@/lib/fechas";
+import {
+  construirCopiaAgenda,
+  guardarCopiaAgenda,
+} from "@/lib/offline/agendaCache";
+import { useEnLinea } from "@/lib/offline/useEnLinea";
 import { cn } from "@/lib/utils";
 import {
   agruparCitasPorDia,
@@ -42,6 +47,7 @@ import { DetalleCita } from "./DetalleCita";
 import { TarjetaCita } from "./TarjetaCita";
 
 export interface ContextoAgendaPanel {
+  usuarioId: string;
   negocioId: string;
   rol: "owner" | "staff";
   nombreNegocio: string;
@@ -65,14 +71,28 @@ export function AgendaPanel({
   contextoAgenda,
   nombreUsuario,
 }: AgendaPanelProps) {
-  const { fecha, setFecha, vista, setVista, consulta } =
-    useAgenda(agendaInicial);
+  const { fecha, setFecha, vista, setVista, consulta } = useAgenda(
+    agendaInicial,
+    contextoAgenda.usuarioId,
+  );
   const estadoRealtime = useRealtimeAgenda(contextoAgenda.negocioId);
   const mutacion = useCambiarEstadoCita();
   const [seleccionadaId, setSeleccionadaId] = useState<string | null>(null);
   const [mensajeError, setMensajeError] = useState<string | null>(null);
 
+  const enLinea = useEnLinea();
   const agenda = consulta.data;
+  const actualizadaEn = consulta.dataUpdatedAt;
+  const { usuarioId, nombreNegocio } = contextoAgenda;
+  useEffect(() => {
+    const copia =
+      agenda && actualizadaEn
+        ? construirCopiaAgenda(agenda, nombreNegocio, new Date(actualizadaEn))
+        : null;
+    if (copia) {
+      guardarCopiaAgenda(usuarioId, copia);
+    }
+  }, [agenda, actualizadaEn, usuarioId, nombreNegocio]);
   const citas = useMemo(() => agenda?.citas ?? [], [agenda?.citas]);
   const grupos = useMemo(
     () => agruparCitasPorDia(citas, agenda?.dias ?? []),
@@ -282,6 +302,16 @@ export function AgendaPanel({
         </CardContent>
       </Card>
 
+      {enLinea ? null : (
+        <Alert data-testid="alerta-sin-conexion">
+          <AlertTitle>Sin conexión</AlertTitle>
+          <AlertDescription>
+            Ves la última agenda cargada. Podrás actualizar citas cuando vuelva
+            internet.
+          </AlertDescription>
+        </Alert>
+      )}
+
       {mensajeError ? (
         <Alert variant="destructive" data-testid="alerta-error-agenda">
           <AlertTitle>No pudimos guardar el cambio</AlertTitle>
@@ -383,7 +413,7 @@ export function AgendaPanel({
                           cita={cita}
                           rol={contextoAgenda.rol}
                           pendiente={citaPendienteId === cita.id}
-                          bloqueado={pendiente}
+                          bloqueado={pendiente || !enLinea}
                           onVerDetalle={setSeleccionadaId}
                           onMarcarAtendida={marcarAtendida}
                         />
@@ -429,7 +459,7 @@ export function AgendaPanel({
             cita={citaSeleccionada}
             rol={contextoAgenda.rol}
             pendiente={citaPendienteId === citaSeleccionada.id}
-            bloqueado={pendiente}
+            bloqueado={pendiente || !enLinea}
             mensajeError={mensajeError}
             onCambiar={aplicarCambio}
             onCerrarAviso={limpiarAvisos}

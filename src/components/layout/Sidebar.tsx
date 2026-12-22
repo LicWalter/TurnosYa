@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogOut } from "lucide-react";
-import { cerrarSesion } from "@/features/auth/actions";
+import { FormularioCerrarSesion } from "@/features/auth/components/FormularioCerrarSesion";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { esRutaActiva, NAVEGACION_TOTAL } from "@/components/layout/navegacion";
@@ -63,7 +63,7 @@ export function Sidebar({ nombreNegocio, rol }: SidebarProps) {
       </nav>
 
       <div className="border-t border-border p-3">
-        <form action={cerrarSesion}>
+        <FormularioCerrarSesion>
           <Button
             type="submit"
             variant="outline"
@@ -72,7 +72,7 @@ export function Sidebar({ nombreNegocio, rol }: SidebarProps) {
             <LogOut className="size-4" aria-hidden="true" />
             Cerrar sesión
           </Button>
-        </form>
+        </FormularioCerrarSesion>
       </div>
     </aside>
   );

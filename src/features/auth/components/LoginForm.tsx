@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -11,6 +11,7 @@ import {
   rutaInternaSegura,
   type EntradaInicioSesion,
 } from "@/lib/validaciones";
+import { borrarCopiasAgenda } from "@/lib/offline/agendaCache";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -39,6 +40,9 @@ export function LoginForm({
     mensajeInicial ?? null,
   );
   const [googleCargando, setGoogleCargando] = useState(false);
+
+  // Esta página solo se muestra sin sesión: no debe quedar una agenda guardada.
+  useEffect(() => borrarCopiasAgenda(), []);
 
   const form = useForm<EntradaInicioSesion>({
     resolver: zodResolver(esquemaInicioSesion),

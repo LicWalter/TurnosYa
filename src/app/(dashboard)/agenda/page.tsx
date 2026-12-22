@@ -44,6 +44,7 @@ async function ContenidoAgenda({ searchParams }: AgendaPageProps) {
       <AgendaPanel
         agendaInicial={agendaInicial}
         contextoAgenda={{
+          usuarioId: usuario.id,
           negocioId: contexto.negocioId,
           rol: contexto.rol,
           nombreNegocio: contexto.nombreNegocio,

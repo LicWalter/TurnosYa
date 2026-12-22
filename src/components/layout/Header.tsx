@@ -1,5 +1,5 @@
 import { LogOut } from "lucide-react";
-import { cerrarSesion } from "@/features/auth/actions";
+import { FormularioCerrarSesion } from "@/features/auth/components/FormularioCerrarSesion";
 import { Button } from "@/components/ui/button";
 
 interface HeaderProps {
@@ -26,7 +26,7 @@ export function Header({ nombreNegocio, slug, rol }: HeaderProps) {
           </p>
         </div>
 
-        <form action={cerrarSesion} className="shrink-0">
+        <FormularioCerrarSesion className="shrink-0">
           <Button
             type="submit"
             variant="outline"
@@ -35,7 +35,7 @@ export function Header({ nombreNegocio, slug, rol }: HeaderProps) {
             <LogOut className="size-4" aria-hidden="true" />
             Cerrar sesión
           </Button>
-        </form>
+        </FormularioCerrarSesion>
       </div>
     </header>
   );

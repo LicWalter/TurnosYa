@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { CargandoSeccion } from "@/components/layout/EstadosCarga";
 import { Button } from "@/components/ui/button";
-import { cerrarSesion } from "@/features/auth/actions";
+import { FormularioCerrarSesion } from "@/features/auth/components/FormularioCerrarSesion";
 import { requerirUsuarioActual } from "@/features/auth/queries";
 import { ConservarNegocio } from "@/features/negocio/components/ConservarNegocio";
 import { obtenerContextoNegocio } from "@/features/negocio/queries";
@@ -39,11 +39,11 @@ async function ContenidoCuenta() {
           error, habla con esa persona.
         </p>
       )}
-      <form action={cerrarSesion}>
+      <FormularioCerrarSesion>
         <Button type="submit" variant="outline" className="min-h-11 px-4">
           Cerrar sesión
         </Button>
-      </form>
+      </FormularioCerrarSesion>
     </div>
   );
 }
