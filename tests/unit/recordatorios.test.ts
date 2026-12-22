@@ -33,6 +33,9 @@ const RECORDATORIO_BASE: RecordatorioReclamado = {
   negocio_nombre: "Estudio Bella",
   cliente_nombre: "Ana María",
   cliente_correo: "  Cliente@Ejemplo.TEST  ",
+  cliente_telefono: "+573001234567",
+  cliente_autoriza_whatsapp: true,
+  plan: "pro",
   servicio_nombre: "Corte clásico",
   profesional_nombre: "Laura",
   inicio: new Date("2030-04-01T15:00:00.000Z"),
@@ -203,6 +206,84 @@ describe("política de reintentos con reloj falso", () => {
       estado: "fallido",
       proximoIntento: null,
     });
+  });
+});
+
+describe("selección de canal por plan y consentimiento", () => {
+  it("en plan Gratis usa correo aunque el cliente autorice WhatsApp", () => {
+    const plan = planificarRecordatorios({
+      inicio: enHoras(30),
+      ahora: AHORA,
+      correo: "ana@ejemplo.test",
+      plan: "gratis",
+      autorizaWhatsapp: true,
+      telefono: "+573001234567",
+    });
+    expect(plan.map((item) => item.canal)).toEqual([
+      "correo",
+      "correo",
+      "correo",
+    ]);
+  });
+
+  it("en planes pagos con consentimiento y teléfono usa WhatsApp y no correo", () => {
+    for (const plan of ["basico", "pro"] as const) {
+      const recordatorios = planificarRecordatorios({
+        inicio: enHoras(30),
+        ahora: AHORA,
+        correo: "ana@ejemplo.test",
+        plan,
+        autorizaWhatsapp: true,
+        telefono: "+573001234567",
+      });
+      expect(recordatorios.map((item) => item.tipo)).toEqual([
+        "confirmacion",
+        "24h",
+        "2h",
+      ]);
+      expect(recordatorios.every((item) => item.canal === "whatsapp")).toBe(
+        true,
+      );
+    }
+  });
+
+  it("en planes pagos sin consentimiento o sin teléfono cae a correo", () => {
+    const sinConsentimiento = planificarRecordatorios({
+      inicio: enHoras(30),
+      ahora: AHORA,
+      correo: "ana@ejemplo.test",
+      plan: "pro",
+      autorizaWhatsapp: false,
+      telefono: "+573001234567",
+    });
+    expect(sinConsentimiento.every((item) => item.canal === "correo")).toBe(
+      true,
+    );
+
+    const telefonoInvalido = planificarRecordatorios({
+      inicio: enHoras(30),
+      ahora: AHORA,
+      correo: "ana@ejemplo.test",
+      plan: "pro",
+      autorizaWhatsapp: true,
+      telefono: "123",
+    });
+    expect(telefonoInvalido.every((item) => item.canal === "correo")).toBe(
+      true,
+    );
+  });
+
+  it("en planes pagos con WhatsApp y sin correo no crea respaldo por adelantado", () => {
+    const recordatorios = planificarRecordatorios({
+      inicio: enHoras(30),
+      ahora: AHORA,
+      correo: null,
+      plan: "basico",
+      autorizaWhatsapp: true,
+      telefono: "+573001234567",
+    });
+    expect(recordatorios).toHaveLength(3);
+    expect(recordatorios.every((item) => item.canal === "whatsapp")).toBe(true);
   });
 });
 

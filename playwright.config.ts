@@ -52,6 +52,7 @@ export default defineConfig({
       // Los recordatorios E2E usan el modo de prueba de correo: la ruta del
       // cron procesa la cola sin llamar a Resend ni enviar correos reales.
       CORREOS_MODO_PRUEBA: "true",
+      WHATSAPP_MODO_PRUEBA: "true",
       CRON_SECRET: "e2e-cron-secret-turnoya",
     },
   },
