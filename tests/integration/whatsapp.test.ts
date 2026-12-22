@@ -520,7 +520,7 @@ describe("privilegios de los roles internos", () => {
         "public.procesar_evento_whatsapp(text,text,jsonb,text,text,timestamptz)",
       reclamar: "public.reclamar_recordatorios(timestamptz,integer)",
       respaldo: "public.programar_correo_respaldo(uuid,timestamptz)",
-      token: "public.registrar_token_whatsapp(uuid,text,timestamptz)",
+      token: "public.registrar_token_gestion(uuid,text,timestamptz)",
     };
     for (const [clave, firma] of Object.entries(funciones)) {
       const filas = await filasMigracion<{ rol: string; puede: boolean }>(db()`

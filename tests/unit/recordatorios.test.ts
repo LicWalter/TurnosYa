@@ -31,6 +31,7 @@ const RECORDATORIO_BASE: RecordatorioReclamado = {
   tipo: "confirmacion",
   intentos: 1,
   negocio_nombre: "Estudio Bella",
+  negocio_slug: "estudio-bella",
   cliente_nombre: "Ana María",
   cliente_correo: "  Cliente@Ejemplo.TEST  ",
   cliente_telefono: "+573001234567",

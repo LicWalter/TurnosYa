@@ -33,6 +33,7 @@ const RECORDATORIO: RecordatorioReclamado = {
   tipo: "24h",
   intentos: 1,
   negocio_nombre: "Estudio Bella",
+  negocio_slug: "estudio-bella",
   cliente_nombre: "Ana María",
   cliente_correo: null,
   cliente_telefono: "+573001234567",
@@ -123,7 +124,8 @@ describe("tokens y botones", () => {
 });
 
 describe("mensaje de plantilla", () => {
-  it("arma los cinco parámetros en hora de Bogotá y los dos botones", () => {
+  it("arma los seis parámetros en hora de Bogotá y los dos botones", () => {
+    vi.stubEnv("APP_URL", "https://turnoya.test");
     expect(construirMensajeWhatsappRecordatorio(RECORDATORIO, TOKEN)).toEqual({
       para: "+573001234567",
       plantilla: "turnoya_recordatorio_24h",
@@ -134,6 +136,7 @@ describe("mensaje de plantilla", () => {
         "Corte clásico",
         "Laura",
         "01/04/2030, 10:00 (hora de Colombia)",
+        `https://turnoya.test/estudio-bella/cita/${TOKEN}`,
       ],
       botones: [
         { id: `confirmar:${TOKEN}`, titulo: "Confirmar" },

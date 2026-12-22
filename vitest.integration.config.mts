@@ -17,7 +17,9 @@ export default defineConfig({
     environment: "node",
     include: ["tests/integration/**/*.test.ts"],
     fileParallelism: false,
-    testTimeout: 30_000,
-    hookTimeout: 60_000,
+    // La base es remota: con ~400 ms por consulta, las pruebas que encadenan
+    // decenas de consultas superan 30 s sin que nada esté mal.
+    testTimeout: 90_000,
+    hookTimeout: 120_000,
   },
 });
