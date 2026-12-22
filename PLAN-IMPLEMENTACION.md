@@ -398,6 +398,14 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 - **Cómo verificar:** unitarias con reloj falso para límites y estados (`prueba`, `activa`, `gracia`, `vencida`, `cancelada`), corte de mes en Bogotá, 30/31 citas, profesionales 1/2/8 y canales por plan; E2E: Gratis bloquea el profesional adicional y la cita 31 con mensaje claro; llamar acciones directamente también falla; cambiar plan en base de datos cambia los derechos sin reiniciar la app; reportes y marca personalizada quedan restringidos a Pro.
 - **Qué queda fuera:** checkout, cobros, webhooks de pago y facturación electrónica.
 
+#### Verificación de la Fase 18 - 22 de diciembre de 2026
+
+- [x] Migración `0021_plan_efectivo.sql` aplicada a `turnoya-dev`, ensayada antes en una transacción revertida.
+- [x] `tests/unit/suscripcion.test.ts` (estados con reloj fijo, corte de mes en Bogotá, 1/2/8 profesionales, canales y marca), `tests/integration/suscripcion.test.ts` (7: paridad SQL/TypeScript, cita 31, plan vencido, cambio de plan sin reiniciar, marca solo Pro) y `tests/e2e/suscripcion.spec.ts`.
+- [x] `npm run lint`, `npm run typecheck`, `npm run test` (160/160) y `npm run build` en verde. Integración: se repitieron las suites que usan las funciones recreadas; E2E: suscripción, público, equipo y gestión (4/4).
+- [x] Las suites `gestion`, `recordatorios`, `whatsapp`, `reservas`, `clientes`, `equipo` y `constraints` comparten la cola global de recordatorios y no se pueden correr en paralelo entre sí. `npm run test:db` ya las corre en serie.
+- [ ] La restricción de reportes a Pro se cierra en la Fase 20. Diseño en `docs/FASE-18-DISEÑO.md`.
+
 ### Fase 19 — Pasarela de pagos, prueba gratuita y webhook
 
 - **Objetivo:** cobrar suscripciones recurrentes en COP con una pasarela elegida, gestionar prueba de 14 días, gracia de 5 días y estados.
