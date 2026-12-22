@@ -73,9 +73,16 @@ export const esquemaNegocio = z.object({
   slug,
 });
 
+/** Alta del negocio: exige aceptar los términos y la política vigentes. */
+export const esquemaAltaNegocio = esquemaNegocio.extend({
+  aceptaTerminos: z.boolean().refine((valor) => valor, {
+    error: "Acepta los términos y la política de privacidad para continuar.",
+  }),
+});
+
 export type EntradaRegistro = z.input<typeof esquemaRegistro>;
 export type EntradaInicioSesion = z.input<typeof esquemaInicioSesion>;
-export type EntradaNegocio = z.input<typeof esquemaNegocio>;
+export type EntradaAltaNegocio = z.input<typeof esquemaAltaNegocio>;
 
 /** Devuelve solo rutas internas seguras; evita redirecciones externas. */
 export function rutaInternaSegura(

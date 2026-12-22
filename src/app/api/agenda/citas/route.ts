@@ -32,7 +32,7 @@ export async function GET(request: NextRequest): Promise<Response> {
     );
   }
   const contexto = await obtenerContextoNegocio(usuario.id);
-  if (!contexto) {
+  if (!contexto || contexto.eliminarDespuesDe) {
     return Response.json(
       { ok: false, error: "sin_negocio" },
       { status: 403, headers: CABECERAS },

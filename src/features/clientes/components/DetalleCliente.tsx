@@ -31,6 +31,7 @@ import {
   textoCantidadCitas,
 } from "../formato";
 import type { ClienteDetalle, CitaHistorial } from "../types";
+import { EliminarDatosCliente } from "./EliminarDatosCliente";
 import { FormularioNotasCliente } from "./FormularioNotasCliente";
 
 interface DetalleClienteProps {
@@ -40,7 +41,9 @@ interface DetalleClienteProps {
 
 /** Detalle de un cliente con contacto, notas privadas e historial de citas. */
 export function DetalleCliente({ cliente, historial }: DetalleClienteProps) {
-  const telefonoVisible = formatearTelefonoCliente(cliente.telefono);
+  const telefonoVisible = cliente.telefono
+    ? formatearTelefonoCliente(cliente.telefono)
+    : "";
   const registrado = formatearFechaHoraBogota(new Date(cliente.creadoEn));
 
   return (
@@ -61,60 +64,72 @@ export function DetalleCliente({ cliente, historial }: DetalleClienteProps) {
         </h1>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2 className="text-base font-semibold">Datos de contacto</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-3 text-sm">
-          <p className="flex min-w-0 items-start gap-2 break-words">
-            <Phone className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <span data-testid="cliente-telefono">{telefonoVisible}</span>
-          </p>
-          <p className="flex min-w-0 items-start gap-2 break-all">
-            <Mail className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <span data-testid="cliente-correo">
-              {cliente.correo ?? "Sin correo registrado"}
-            </span>
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
-              Datos personales:{" "}
-              {cliente.autorizaDatos ? "Autoriza" : "No autoriza"}
-            </span>
-            <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
-              WhatsApp: {cliente.autorizaWhatsapp ? "Autoriza" : "No autoriza"}
-            </span>
-          </div>
-          {registrado ? (
-            <p className="text-xs text-muted-foreground">
-              Registrado en tu negocio: {registrado}
-            </p>
-          ) : null}
-        </CardContent>
-      </Card>
+      {cliente.anonimizado ? (
+        <Alert>
+          <AlertTitle>Eliminaste los datos de este cliente</AlertTitle>
+          <AlertDescription>
+            Solo quedan sus citas, sin nombre ni contacto.
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <>
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                <h2 className="text-base font-semibold">Datos de contacto</h2>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-3 text-sm">
+              <p className="flex min-w-0 items-start gap-2 break-words">
+                <Phone className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <span data-testid="cliente-telefono">{telefonoVisible}</span>
+              </p>
+              <p className="flex min-w-0 items-start gap-2 break-all">
+                <Mail className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <span data-testid="cliente-correo">
+                  {cliente.correo ?? "Sin correo registrado"}
+                </span>
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
+                  Datos personales:{" "}
+                  {cliente.autorizaDatos ? "Autoriza" : "No autoriza"}
+                </span>
+                <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
+                  WhatsApp:{" "}
+                  {cliente.autorizaWhatsapp ? "Autoriza" : "No autoriza"}
+                </span>
+              </div>
+              {registrado ? (
+                <p className="text-xs text-muted-foreground">
+                  Registrado en tu negocio: {registrado}
+                </p>
+              ) : null}
+            </CardContent>
+          </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2 className="flex items-center gap-2 text-base font-semibold">
-              <StickyNote className="size-4 shrink-0" aria-hidden="true" />
-              Notas privadas
-            </h2>
-          </CardTitle>
-          <CardDescription>
-            Guarda preferencias o detalles de atención. Estas notas solo las ves
-            tú y no aparecen en la página pública.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <FormularioNotasCliente
-            clienteId={cliente.id}
-            notasIniciales={cliente.notas}
-          />
-        </CardContent>
-      </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                <h2 className="flex items-center gap-2 text-base font-semibold">
+                  <StickyNote className="size-4 shrink-0" aria-hidden="true" />
+                  Notas privadas
+                </h2>
+              </CardTitle>
+              <CardDescription>
+                Guarda preferencias o detalles de atención. Estas notas solo las
+                ves tú y no aparecen en la página pública.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <FormularioNotasCliente
+                clienteId={cliente.id}
+                notasIniciales={cliente.notas}
+              />
+            </CardContent>
+          </Card>
+        </>
+      )}
 
       <section aria-labelledby="titulo-historial" className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -197,6 +212,10 @@ export function DetalleCliente({ cliente, historial }: DetalleClienteProps) {
           </ul>
         )}
       </section>
+
+      {cliente.anonimizado ? null : (
+        <EliminarDatosCliente clienteId={cliente.id} />
+      )}
 
       <div>
         <Link

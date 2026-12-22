@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import { and, eq } from "drizzle-orm";
-import { businesses, members } from "@/lib/db/schema";
+import { and, count, eq, gt } from "drizzle-orm";
+import { appointments, businesses, members } from "@/lib/db/schema";
 import { conUsuario } from "@/lib/db/tenant";
 import { requerirUsuarioActual } from "@/features/auth/queries";
 import type { UsuarioSesion } from "@/features/auth/types";
@@ -13,6 +13,8 @@ export interface ContextoNegocio {
   negocioId: string;
   nombreNegocio: string;
   slug: string;
+  /** Fecha de borrado si el dueño pidió eliminar el negocio. */
+  eliminarDespuesDe: Date | null;
 }
 
 /**
@@ -30,6 +32,7 @@ export const obtenerContextoNegocio = cache(
           negocioId: businesses.id,
           nombreNegocio: businesses.nombre,
           slug: businesses.slug,
+          eliminarDespuesDe: businesses.eliminarDespuesDe,
         })
         .from(members)
         .innerJoin(businesses, eq(businesses.id, members.businessId))
@@ -47,6 +50,7 @@ export const obtenerContextoNegocio = cache(
         negocioId: fila.negocioId,
         nombreNegocio: fila.nombreNegocio,
         slug: fila.slug,
+        eliminarDespuesDe: fila.eliminarDespuesDe,
       };
     });
   },
@@ -64,5 +68,28 @@ export async function requerirContextoNegocio(): Promise<SesionConNegocio> {
   if (!contexto) {
     redirect("/onboarding");
   }
+  if (contexto.eliminarDespuesDe) {
+    redirect("/cuenta");
+  }
   return { usuario, contexto };
+}
+
+/** Citas confirmadas que se cancelarían al eliminar el negocio. */
+export async function contarCitasFuturas({
+  usuario,
+  contexto,
+}: SesionConNegocio): Promise<number> {
+  const [fila] = await conUsuario(usuario.id, (db) =>
+    db
+      .select({ total: count() })
+      .from(appointments)
+      .where(
+        and(
+          eq(appointments.businessId, contexto.negocioId),
+          eq(appointments.estado, "confirmada"),
+          gt(appointments.inicio, new Date()),
+        ),
+      ),
+  );
+  return fila?.total ?? 0;
 }

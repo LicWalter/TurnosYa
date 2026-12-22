@@ -1,12 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { normalizarSlug } from "@/config/slugs";
 import { crearNegocio } from "@/features/negocio/actions";
-import { esquemaNegocio, type EntradaNegocio } from "@/lib/validaciones";
+import {
+  esquemaAltaNegocio,
+  type EntradaAltaNegocio,
+} from "@/lib/validaciones";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,9 +36,9 @@ export function OnboardingForm({
   const [slugEditado, setSlugEditado] = useState(false);
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
 
-  const form = useForm<EntradaNegocio>({
-    resolver: zodResolver(esquemaNegocio),
-    defaultValues: { nombre: "", slug: "" },
+  const form = useForm<EntradaAltaNegocio>({
+    resolver: zodResolver(esquemaAltaNegocio),
+    defaultValues: { nombre: "", slug: "", aceptaTerminos: false },
   });
 
   const {
@@ -183,6 +187,49 @@ export function OnboardingForm({
             Empiezas en el plan{" "}
             <strong className="text-foreground">Gratis</strong> con 1
             profesional y 30 citas al mes.
+          </div>
+
+          <div className="grid gap-1">
+            <div className="flex min-h-11 items-start gap-3 py-1 text-sm">
+              <input
+                id="acepta-terminos"
+                type="checkbox"
+                className="mt-0.5 size-5 shrink-0 accent-[#087c60]"
+                aria-invalid={errors.aceptaTerminos ? true : undefined}
+                aria-describedby={
+                  errors.aceptaTerminos ? "acepta-terminos-error" : undefined
+                }
+                {...register("aceptaTerminos")}
+              />
+              <label htmlFor="acepta-terminos">
+                Acepto los{" "}
+                <Link
+                  href="/terminos"
+                  target="_blank"
+                  className="underline underline-offset-4"
+                >
+                  términos de uso
+                </Link>{" "}
+                y la{" "}
+                <Link
+                  href="/privacidad"
+                  target="_blank"
+                  className="underline underline-offset-4"
+                >
+                  política de privacidad
+                </Link>
+                .
+              </label>
+            </div>
+            {errors.aceptaTerminos?.message ? (
+              <p
+                id="acepta-terminos-error"
+                className="text-sm text-destructive"
+                role="alert"
+              >
+                {errors.aceptaTerminos.message}
+              </p>
+            ) : null}
           </div>
 
           <Button

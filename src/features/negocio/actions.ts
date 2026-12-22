@@ -6,7 +6,12 @@ import { leerErrorBd } from "@/lib/db/errores";
 import { conUsuario } from "@/lib/db/tenant";
 import { obtenerUsuarioActual } from "@/features/auth/queries";
 import type { ResultadoCrearNegocio } from "@/features/auth/types";
-import { esquemaNegocio, type EntradaNegocio } from "@/lib/validaciones";
+import { VERSION_POLITICA } from "@/config/legal";
+import { consents } from "@/lib/db/schema";
+import {
+  esquemaAltaNegocio,
+  type EntradaAltaNegocio,
+} from "@/lib/validaciones";
 import { obtenerContextoNegocio } from "./queries";
 
 function primerosErrores(
@@ -27,9 +32,9 @@ function primerosErrores(
  * verificada, nunca del formulario.
  */
 export async function crearNegocio(
-  entrada: EntradaNegocio,
+  entrada: EntradaAltaNegocio,
 ): Promise<ResultadoCrearNegocio> {
-  const resultado = esquemaNegocio.safeParse(entrada);
+  const resultado = esquemaAltaNegocio.safeParse(entrada);
   if (!resultado.success) {
     return {
       ok: false,
@@ -58,6 +63,13 @@ export async function crearNegocio(
       if (!id) {
         throw new Error("La RPC no devolvio el negocio creado.");
       }
+      await db.insert(consents).values({
+        businessId: id,
+        userId: usuario.id,
+        tipo: "terminos",
+        version: VERSION_POLITICA,
+        origen: "onboarding",
+      });
       return id;
     });
 

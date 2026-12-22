@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import type { BaseDatos } from "@/lib/db";
 import { appointments, customers, members } from "@/lib/db/schema";
 import type { CriterioBusquedaClientes } from "./busqueda";
@@ -32,6 +32,7 @@ const camposDetalle = {
   notas: customers.notas,
   autorizaDatos: customers.autorizaDatos,
   autorizaWhatsapp: customers.autorizaWhatsapp,
+  anonimizadoEn: customers.anonimizadoEn,
   creadoEn: customers.creadoEn,
   actualizadoEn: customers.actualizadoEn,
 };
@@ -39,11 +40,12 @@ const camposDetalle = {
 interface FilaCliente {
   id: string;
   nombre: string;
-  telefono: string;
+  telefono: string | null;
   correo: string | null;
   notas: string | null;
   autorizaDatos: boolean;
   autorizaWhatsapp: boolean;
+  anonimizadoEn: Date | null;
   creadoEn: Date;
   actualizadoEn: Date;
 }
@@ -57,6 +59,7 @@ function mapearCliente(fila: FilaCliente): ClienteDetalle {
     notas: fila.notas,
     autorizaDatos: fila.autorizaDatos,
     autorizaWhatsapp: fila.autorizaWhatsapp,
+    anonimizado: fila.anonimizadoEn !== null,
     creadoEn: fila.creadoEn.toISOString(),
     actualizadoEn: fila.actualizadoEn.toISOString(),
   };
@@ -75,7 +78,10 @@ export async function listarClientesEnBd(
     return [];
   }
 
-  const condiciones = [eq(customers.businessId, contexto.negocioId)];
+  const condiciones = [
+    eq(customers.businessId, contexto.negocioId),
+    isNull(customers.anonimizadoEn),
+  ];
 
   if (criterio.patronNombre && criterio.patronTelefono) {
     const porNombreOTelefono = or(
@@ -114,7 +120,7 @@ export async function listarClientesEnBd(
   return filas.map((fila) => ({
     id: fila.id,
     nombre: fila.nombre,
-    telefono: fila.telefono,
+    telefono: fila.telefono ?? "",
     correo: fila.correo,
     totalCitas: Number(fila.totalCitas),
   }));
@@ -218,6 +224,7 @@ export async function actualizarNotasClienteEnBd(
   const condiciones = and(
     eq(customers.id, datos.id),
     eq(customers.businessId, contexto.negocioId),
+    isNull(customers.anonimizadoEn),
   );
 
   const [actual] = await db
@@ -238,4 +245,21 @@ export async function actualizarNotasClienteEnBd(
     .returning(camposDetalle);
 
   return actualizado ? mapearCliente(actualizado) : null;
+}
+
+export type ResultadoAnonimizacion =
+  "ok" | "no_encontrado" | "citas_pendientes";
+
+/** Borra los datos personales del cliente y conserva sus citas sin nombre. */
+export async function anonimizarClienteEnBd(
+  db: BaseDatos,
+  clienteId: string,
+): Promise<ResultadoAnonimizacion> {
+  const filas = await db.execute(
+    sql`select public.anonimizar_cliente(${clienteId}::uuid) as resultado`,
+  );
+  const [fila] = Array.from(
+    filas as unknown as readonly { resultado: ResultadoAnonimizacion }[],
+  );
+  return fila?.resultado ?? "no_encontrado";
 }

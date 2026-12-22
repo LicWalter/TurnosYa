@@ -703,6 +703,13 @@ export function ReservaWizard({
                   esta cita.
                 </span>
               </label>
+              <Link
+                href="/privacidad"
+                target="_blank"
+                className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+              >
+                Cómo se usan tus datos
+              </Link>
               {errors.autorizaDatos?.message ? (
                 <p
                   id="cliente-autoriza-datos-error"

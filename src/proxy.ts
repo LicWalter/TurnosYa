@@ -10,6 +10,7 @@ const RUTAS_PROTEGIDAS = [
   "/equipo",
   "/reportes",
   "/ajustes",
+  "/cuenta",
 ] as const;
 
 function esRutaProtegida(pathname: string): boolean {

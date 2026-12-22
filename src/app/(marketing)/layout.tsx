@@ -33,6 +33,12 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
             <Link href="/precios" className={ENLACE}>
               Precios
             </Link>
+            <Link href="/terminos" className={ENLACE}>
+              Términos
+            </Link>
+            <Link href="/privacidad" className={ENLACE}>
+              Privacidad
+            </Link>
             <Link href="/registro" className={ENLACE}>
               Crear cuenta
             </Link>

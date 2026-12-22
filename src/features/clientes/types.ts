@@ -13,11 +13,12 @@ export interface ClienteResumen {
 export interface ClienteDetalle {
   id: string;
   nombre: string;
-  telefono: string;
+  telefono: string | null;
   correo: string | null;
   notas: string | null;
   autorizaDatos: boolean;
   autorizaWhatsapp: boolean;
+  anonimizado: boolean;
   creadoEn: string;
   actualizadoEn: string;
 }

@@ -5,8 +5,11 @@ import { conUsuario } from "@/lib/db/tenant";
 import { leerErrorBd } from "@/lib/db/errores";
 import { requerirContextoNegocio } from "@/features/negocio/queries";
 import { contextoClientesDesdeNegocio } from "./queries";
-import { actualizarNotasClienteEnBd } from "./repositorio";
-import { esquemaNotasCliente } from "./schemas";
+import {
+  actualizarNotasClienteEnBd,
+  anonimizarClienteEnBd,
+} from "./repositorio";
+import { esquemaIdCliente, esquemaNotasCliente } from "./schemas";
 import type { ResultadoNotasCliente } from "./types";
 
 const MENSAJE_SOLO_DUENO =
@@ -79,4 +82,48 @@ export async function guardarNotasCliente(
       mensaje: MENSAJE_ERROR_INTERNO,
     };
   }
+}
+
+export type ResultadoEliminarDatos =
+  { ok: true } | { ok: false; mensaje: string };
+
+/** Elimina los datos personales de un cliente a petición suya. Solo el dueño. */
+export async function eliminarDatosCliente(
+  clienteId: unknown,
+): Promise<ResultadoEliminarDatos> {
+  const id = esquemaIdCliente.safeParse(clienteId);
+  if (!id.success) {
+    return { ok: false, mensaje: MENSAJE_NO_ENCONTRADO };
+  }
+  const { usuario, contexto } = await requerirContextoNegocio();
+  if (contexto.rol !== "owner") {
+    return {
+      ok: false,
+      mensaje: "Solo el dueño puede eliminar los datos de un cliente.",
+    };
+  }
+  try {
+    const resultado = await conUsuario(usuario.id, (db) =>
+      anonimizarClienteEnBd(db, id.data),
+    );
+    if (resultado === "citas_pendientes") {
+      return {
+        ok: false,
+        mensaje:
+          "Este cliente tiene citas por atender. Cancélalas en la agenda y vuelve a intentarlo.",
+      };
+    }
+    if (resultado !== "ok") {
+      return { ok: false, mensaje: MENSAJE_NO_ENCONTRADO };
+    }
+  } catch {
+    return {
+      ok: false,
+      mensaje:
+        "No pudimos eliminar los datos. Revisa tu conexión e inténtalo de nuevo.",
+    };
+  }
+  revalidatePath("/clientes");
+  revalidatePath(`/clientes/${id.data}`);
+  return { ok: true };
 }

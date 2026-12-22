@@ -57,6 +57,11 @@ export const businesses = pgTable(
     minAdvanceMin: integer("min_advance_min").notNull().default(30),
     maxAdvanceDays: integer("max_advance_days").notNull().default(60),
     whatsappHabilitado: boolean("whatsapp_habilitado").notNull().default(false),
+    // Fecha desde la que se borra; con valor, el negocio está cerrado.
+    eliminarDespuesDe: timestamp("eliminar_despues_de", {
+      withTimezone: true,
+      mode: "date",
+    }),
     ...marcasDeTiempo(),
   },
   (t) => [
@@ -271,11 +276,16 @@ export const customers = pgTable(
       .notNull()
       .references(() => businesses.id),
     nombre: text("nombre").notNull(),
-    telefono: text("telefono").notNull(),
+    // Solo es nulo si el cliente fue anonimizado.
+    telefono: text("telefono"),
     correo: text("correo"),
     notas: text("notas"),
     autorizaDatos: boolean("autoriza_datos").notNull().default(false),
     autorizaWhatsapp: boolean("autoriza_whatsapp").notNull().default(false),
+    anonimizadoEn: timestamp("anonimizado_en", {
+      withTimezone: true,
+      mode: "date",
+    }),
     ...marcasDeTiempo(),
   },
   (t) => [
@@ -289,7 +299,40 @@ export const customers = pgTable(
       "customers_telefono_e164_co_check",
       sql`${t.telefono} ~ '^\\+57[0-9]{10}$'`,
     ),
+    check(
+      "customers_anonimizado_check",
+      sql`(${t.anonimizadoEn} IS NULL AND ${t.telefono} IS NOT NULL) OR (${t.anonimizadoEn} IS NOT NULL AND ${t.telefono} IS NULL AND ${t.correo} IS NULL AND ${t.notas} IS NULL)`,
+    ),
     index("customers_business_id_idx").on(t.businessId),
+  ],
+);
+
+/** Autorizaciones de clientes y aceptación de términos (migración 0022). */
+export const consents = pgTable(
+  "consents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    customerId: uuid("customer_id"),
+    // La FK hacia auth.users(id) vive en la migración SQL.
+    userId: uuid("user_id"),
+    tipo: text("tipo").notNull(),
+    version: text("version").notNull(),
+    origen: text("origen").notNull(),
+    creadoEn: timestamp("creado_en", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      name: "consents_customer_fk",
+      columns: [t.customerId, t.businessId],
+      foreignColumns: [customers.id, customers.businessId],
+    }).onDelete("cascade"),
+    index("consents_business_id_idx").on(t.businessId),
+    index("consents_user_id_idx").on(t.userId),
   ],
 );
 
