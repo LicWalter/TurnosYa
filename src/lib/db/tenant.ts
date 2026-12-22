@@ -86,3 +86,16 @@ export async function conWebhooks<T>(consulta: Consulta<T>): Promise<T> {
     return consulta(dbDeTransaccion(tx, sql));
   });
 }
+
+/**
+ * Ejecuta `consulta` como el rol interno `pagos_worker`, sin claims ni
+ * privilegios sobre tablas: solo puede ejecutar las funciones de cobro. El
+ * negocio debe venir de la sesión ya verificada, nunca del cliente.
+ */
+export async function conPagos<T>(consulta: Consulta<T>): Promise<T> {
+  const sql = obtenerSqlRuntime();
+  return sql.begin(async (tx) => {
+    await tx.unsafe("set local role pagos_worker");
+    return consulta(dbDeTransaccion(tx, sql));
+  });
+}

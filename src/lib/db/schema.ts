@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   foreignKey,
@@ -141,7 +142,14 @@ export const subscriptions = pgTable(
       withTimezone: true,
       mode: "date",
     }),
+    /** Fuente de pago en Wompi; nunca datos de la tarjeta. */
     idPasarela: text("id_pasarela"),
+    correoPago: text("correo_pago"),
+    pruebaUsadaEn: timestamp("prueba_usada_en", {
+      withTimezone: true,
+      mode: "date",
+    }),
+    planSiguiente: text("plan_siguiente"),
     ...marcasDeTiempo(),
   },
   (t) => [
@@ -153,6 +161,10 @@ export const subscriptions = pgTable(
     check(
       "subscriptions_estado_check",
       sql`${t.estado} IN ('prueba', 'activa', 'gracia', 'vencida', 'cancelada')`,
+    ),
+    check(
+      "subscriptions_plan_siguiente_check",
+      sql`${t.planSiguiente} IN ('basico', 'pro')`,
     ),
   ],
 );
@@ -515,6 +527,49 @@ export const appointmentTokens = pgTable(
  * webhooks. No se expone a los roles de la app; el procesamiento de webhooks
  * usará funciones privilegiadas en su fase.
  */
+/** Un registro por intento de cobro; solo escribe `pagos_worker` por RPC. */
+export const subscriptionPayments = pgTable(
+  "subscription_payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    plan: text("plan").notNull(),
+    montoCentavos: bigint("monto_centavos", { mode: "number" }).notNull(),
+    moneda: text("moneda").notNull().default("COP"),
+    referencia: text("referencia").notNull(),
+    fuentePago: text("fuente_pago").notNull(),
+    transaccionId: text("transaccion_id"),
+    estado: text("estado").notNull().default("pendiente"),
+    revisadoEn: timestamp("revisado_en", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+    ...marcasDeTiempo(),
+  },
+  (t) => [
+    unique("subscription_payments_referencia_unique").on(t.referencia),
+    unique("subscription_payments_transaccion_unique").on(t.transaccionId),
+    check(
+      "subscription_payments_plan_check",
+      sql`${t.plan} IN ('basico', 'pro')`,
+    ),
+    check("subscription_payments_monto_check", sql`${t.montoCentavos} > 0`),
+    check("subscription_payments_moneda_check", sql`${t.moneda} = 'COP'`),
+    check(
+      "subscription_payments_estado_check",
+      sql`${t.estado} IN ('pendiente', 'aprobado', 'rechazado', 'error', 'anulado')`,
+    ),
+    uniqueIndex("subscription_payments_un_pendiente_idx")
+      .on(t.businessId)
+      .where(sql`${t.estado} = 'pendiente'`),
+    index("subscription_payments_business_id_creado_en_idx").on(
+      t.businessId,
+      t.creadoEn.desc(),
+    ),
+  ],
+);
+
 export const webhookEvents = pgTable(
   "webhook_events",
   {

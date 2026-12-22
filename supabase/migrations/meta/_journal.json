@@ -162,6 +162,13 @@
       "when": 1798185660000,
       "tag": "0022_datos_personales",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798185720000,
+      "tag": "0023_pagos",
+      "breakpoints": true
     }
   ]
 }

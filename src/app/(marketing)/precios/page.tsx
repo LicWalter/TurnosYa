@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { EnlaceAccion } from "@/features/marketing/components/EnlaceAccion";
 import { TablaPlanes } from "@/features/marketing/components/TablaPlanes";
+import { obtenerConfigPagos } from "@/lib/pagos";
 
 export const metadata: Metadata = {
   title: "Precios de TurnoYa",
@@ -13,9 +14,9 @@ export default function PreciosPage() {
     <div className="pt-8 lg:pt-14">
       <h1 className="text-4xl font-bold tracking-[-0.03em]">Precios</h1>
       <p className="mt-3 mb-8 max-w-prose text-lg text-[#41635b]">
-        Puedes empezar en Gratis y quedarte ahí. Los planes pagos aún no se
-        contratan en línea; sus precios son los previstos y pueden cambiar antes
-        de abrirlos.
+        {obtenerConfigPagos()
+          ? "Puedes empezar en Gratis y quedarte ahí. Básico y Pro se prueban 14 días sin tarjeta y se cancelan cuando quieras."
+          : "Puedes empezar en Gratis y quedarte ahí. Los planes pagos aún no se contratan en línea; sus precios son los previstos y pueden cambiar antes de abrirlos."}
       </p>
       <TablaPlanes />
       <dl className="mt-12 grid max-w-3xl gap-6">

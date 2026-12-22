@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { procesarNotificacionesDueno } from "@/features/notificaciones/procesar";
 import { procesarRecordatoriosPendientes } from "@/features/recordatorios/procesar";
+import { procesarCobros } from "@/features/suscripcion/pagos/servicio";
 
 const CABECERAS = { "Cache-Control": "no-store" };
 
@@ -26,7 +27,7 @@ function autorizacionValida(
 }
 
 /**
- * Procesa un lote de recordatorios y de avisos al dueño. Lo invoca `pg_cron` vía
+ * Procesa recordatorios, avisos al dueño y cobros. Lo invoca `pg_cron` vía
  * `pg_net` cada 5 minutos con `Authorization: Bearer <CRON_SECRET>`.
  * Sin encabezado o con secreto incorrecto responde 401; si falta configurar
  * `CRON_SECRET` en el servidor responde 503 sin procesar la cola.
@@ -47,8 +48,10 @@ export async function POST(request: NextRequest): Promise<Response> {
   try {
     const resumen = await procesarRecordatoriosPendientes();
     const notificaciones = await procesarNotificacionesDueno();
+    // Un fallo de cobros no debe repetir ni ocultar los avisos ya enviados.
+    const pagos = await procesarCobros().catch(() => "error" as const);
     return Response.json(
-      { ok: true, ...resumen, notificaciones },
+      { ok: true, ...resumen, notificaciones, pagos },
       { status: 200, headers: CABECERAS },
     );
   } catch {

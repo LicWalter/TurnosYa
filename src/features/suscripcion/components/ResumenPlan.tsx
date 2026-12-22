@@ -133,9 +133,6 @@ export function ResumenPlan({ uso }: { uso: UsoPlan }) {
             </li>
           ))}
         </ul>
-        <p className="text-sm text-muted-foreground">
-          El cambio de plan en línea aún no está disponible.
-        </p>
       </section>
     </div>
   );

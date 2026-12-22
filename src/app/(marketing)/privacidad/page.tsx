@@ -61,7 +61,8 @@ export default function PrivacidadPage() {
       <p>
         Con el negocio donde reservas y con los proveedores que hacen funcionar
         el servicio: Supabase (base de datos y cuentas), Vercel (alojamiento),
-        Resend (correo) y Meta (WhatsApp). Pueden procesar datos fuera de
+        Resend (correo), Meta (WhatsApp) y Wompi (pagos de los negocios; TurnoYa
+        no recibe el número de la tarjeta). Pueden procesar datos fuera de
         Colombia.
       </p>
 

@@ -49,8 +49,15 @@ export default function TerminosPage() {
       <h2>Planes</h2>
       <p>
         El plan Gratis no tiene costo y tiene límites que ves en{" "}
-        <Link href="/precios">Precios</Link>. Las condiciones de pago se
-        publicarán aquí antes de abrir los planes pagos.
+        <Link href="/precios">Precios</Link>. Básico y Pro se pueden probar 14
+        días sin tarjeta, una vez por negocio.
+      </p>
+      <p>
+        Los planes pagos se cobran por mes adelantado con tarjeta, a través de
+        Wompi, y se renuevan hasta que los canceles en Ajustes. Al cancelar
+        conservas el plan hasta la fecha ya pagada. Si un cobro falla, lo
+        intentamos una vez al día durante 5 días y luego pasas a Gratis sin
+        perder tus datos.
       </p>
 
       <h2>Disponibilidad</h2>
