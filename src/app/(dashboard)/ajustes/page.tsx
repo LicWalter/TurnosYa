@@ -9,9 +9,11 @@ import {
   contarCitasFuturas,
   requerirContextoNegocio,
 } from "@/features/negocio/queries";
+import { AvisosPush } from "@/features/notificaciones/components/AvisosPush";
 import { obtenerDerechos } from "@/features/suscripcion/derechos";
 import { businesses } from "@/lib/db/schema";
 import { conUsuario } from "@/lib/db/tenant";
+import { obtenerClavePublicaPush } from "@/lib/push";
 
 async function ContenidoAjustes() {
   const sesion = await requerirContextoNegocio();
@@ -30,6 +32,7 @@ async function ContenidoAjustes() {
     }),
     contarCitasFuturas(sesion),
   ]);
+  const clavePush = obtenerClavePublicaPush();
   const tarjeta =
     "grid gap-3 rounded-xl border border-border bg-background p-4 sm:p-5";
   const enlace =
@@ -44,6 +47,12 @@ async function ContenidoAjustes() {
           Ver plan y uso
         </Link>
       </section>
+      {clavePush ? (
+        <section className={tarjeta}>
+          <h2 className="text-lg font-semibold">Avisos de citas</h2>
+          <AvisosPush clavePublica={clavePush} />
+        </section>
+      ) : null}
       <section className={tarjeta}>
         <h2 className="text-lg font-semibold">Marca</h2>
         {derechos.marcaPersonalizada ? (

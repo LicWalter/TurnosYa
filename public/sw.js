@@ -98,3 +98,33 @@ self.addEventListener("fetch", (evento) => {
     );
   }
 });
+
+self.addEventListener("push", (evento) => {
+  let aviso = {};
+  try {
+    aviso = evento.data?.json() ?? {};
+  } catch {
+    // Contenido ilegible: el navegador exige mostrar algo igualmente.
+  }
+  evento.waitUntil(
+    self.registration.showNotification(aviso.titulo ?? "TurnoYa", {
+      body: aviso.cuerpo ?? "Hay novedades en tu agenda.",
+      tag: aviso.etiqueta,
+      icon: "/icons/icono-192.png",
+      lang: "es-CO",
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (evento) => {
+  evento.notification.close();
+  evento.waitUntil(
+    (async () => {
+      const ventanas = await self.clients.matchAll({ type: "window" });
+      const agenda = ventanas.find(
+        (ventana) => new URL(ventana.url).pathname === "/agenda",
+      );
+      await (agenda ? agenda.focus() : self.clients.openWindow("/agenda"));
+    })(),
+  );
+});

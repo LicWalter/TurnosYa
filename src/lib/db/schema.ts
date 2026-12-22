@@ -657,6 +657,82 @@ export const notifications = pgTable(
   ],
 );
 
+/** Dispositivos del dueño con push activo. Solo por RPC (migración 0024). */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    // La FK hacia auth.users(id) vive en la migración SQL.
+    userId: uuid("user_id").notNull(),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    creadoEn: timestamp("creado_en", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    unique("push_subscriptions_endpoint_unique").on(t.endpoint),
+    unique("push_subscriptions_id_business_id_unique").on(t.id, t.businessId),
+    check(
+      "push_subscriptions_formato_check",
+      sql`${t.endpoint} LIKE 'https://%' AND char_length(${t.endpoint}) <= 1000 AND char_length(${t.p256dh}) <= 120 AND char_length(${t.auth}) <= 40`,
+    ),
+    index("push_subscriptions_business_id_idx").on(t.businessId),
+    index("push_subscriptions_user_id_idx").on(t.userId),
+  ],
+);
+
+/** Cola de push: una fila por evento y dispositivo. */
+export const pushDeliveries = pgTable(
+  "push_deliveries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    subscriptionId: uuid("subscription_id").notNull(),
+    appointmentId: uuid("appointment_id").notNull(),
+    tipo: text("tipo").notNull(),
+    inicio: timestamp("inicio", { withTimezone: true, mode: "date" }).notNull(),
+    estado: text("estado").notNull().default("programado"),
+    intentos: integer("intentos").notNull().default(0),
+    proximoIntento: timestamp("proximo_intento", {
+      withTimezone: true,
+      mode: "date",
+    }),
+    ultimoError: text("ultimo_error"),
+    ...marcasDeTiempo(),
+  },
+  (t) => [
+    check(
+      "push_deliveries_tipo_check",
+      sql`${t.tipo} IN ('nueva', 'cancelada', 'reprogramada')`,
+    ),
+    check(
+      "push_deliveries_estado_check",
+      sql`${t.estado} IN ('programado', 'procesando', 'enviado', 'fallido')`,
+    ),
+    foreignKey({
+      name: "push_deliveries_subscription_fk",
+      columns: [t.subscriptionId, t.businessId],
+      foreignColumns: [pushSubscriptions.id, pushSubscriptions.businessId],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "push_deliveries_appointment_fk",
+      columns: [t.appointmentId, t.businessId],
+      foreignColumns: [appointments.id, appointments.businessId],
+    }).onDelete("cascade"),
+    index("push_deliveries_business_id_idx").on(t.businessId),
+    index("push_deliveries_subscription_id_idx").on(t.subscriptionId),
+    index("push_deliveries_appointment_id_idx").on(t.appointmentId),
+    index("push_deliveries_estado_idx").on(t.estado, t.creadoEn),
+  ],
+);
+
 export type Negocio = typeof businesses.$inferSelect;
 export type NuevoNegocio = typeof businesses.$inferInsert;
 export type Miembro = typeof members.$inferSelect;

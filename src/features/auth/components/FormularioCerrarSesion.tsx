@@ -1,10 +1,10 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { borrarCopiasAgenda } from "@/lib/offline/agendaCache";
+import { limpiarDispositivo } from "@/lib/offline/limpiarDispositivo";
 import { cerrarSesion } from "../actions";
 
-/** Cierra sesión y borra la agenda guardada en este dispositivo. */
+/** Cierra sesión y borra lo que la sesión dejó en este dispositivo. */
 export function FormularioCerrarSesion({
   className,
   children,
@@ -16,7 +16,7 @@ export function FormularioCerrarSesion({
     <form
       action={cerrarSesion}
       className={className}
-      onSubmit={() => borrarCopiasAgenda()}
+      onSubmit={limpiarDispositivo}
     >
       {children}
     </form>

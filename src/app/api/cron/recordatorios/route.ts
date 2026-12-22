@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { procesarNotificacionesDueno } from "@/features/notificaciones/procesar";
+import { procesarPush } from "@/features/notificaciones/push";
 import { procesarRecordatoriosPendientes } from "@/features/recordatorios/procesar";
 import { procesarCobros } from "@/features/suscripcion/pagos/servicio";
 
@@ -48,10 +49,11 @@ export async function POST(request: NextRequest): Promise<Response> {
   try {
     const resumen = await procesarRecordatoriosPendientes();
     const notificaciones = await procesarNotificacionesDueno();
-    // Un fallo de cobros no debe repetir ni ocultar los avisos ya enviados.
+    // Un fallo aquí no debe repetir ni ocultar los avisos ya enviados.
+    const push = await procesarPush().catch(() => "error" as const);
     const pagos = await procesarCobros().catch(() => "error" as const);
     return Response.json(
-      { ok: true, ...resumen, notificaciones, pagos },
+      { ok: true, ...resumen, notificaciones, push, pagos },
       { status: 200, headers: CABECERAS },
     );
   } catch {

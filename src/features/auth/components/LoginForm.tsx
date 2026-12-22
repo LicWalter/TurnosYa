@@ -11,7 +11,7 @@ import {
   rutaInternaSegura,
   type EntradaInicioSesion,
 } from "@/lib/validaciones";
-import { borrarCopiasAgenda } from "@/lib/offline/agendaCache";
+import { limpiarDispositivo } from "@/lib/offline/limpiarDispositivo";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -41,8 +41,8 @@ export function LoginForm({
   );
   const [googleCargando, setGoogleCargando] = useState(false);
 
-  // Esta página solo se muestra sin sesión: no debe quedar una agenda guardada.
-  useEffect(() => borrarCopiasAgenda(), []);
+  // Esta página solo se muestra sin sesión: no debe quedar nada de otra.
+  useEffect(() => limpiarDispositivo(), []);
 
   const form = useForm<EntradaInicioSesion>({
     resolver: zodResolver(esquemaInicioSesion),
