@@ -373,7 +373,7 @@ test.describe("clientes e historial", () => {
 
       await pageDuenoB.goto(`/clientes/${clienteA}`);
       await expect(
-        pageDuenoB.getByRole("heading", { name: "404" }),
+        pageDuenoB.getByRole("heading", { name: "No encontramos esta página" }),
       ).toBeVisible();
       const textoDetalleAjeno = await pageDuenoB.locator("body").innerText();
       expect(textoDetalleAjeno).not.toContain(nombreClienteA);

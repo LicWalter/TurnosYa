@@ -102,6 +102,7 @@ const contextoOwnerA: ContextoNegocio = {
   negocioId: ids.negocios.a,
   nombreNegocio: datos.nombreNegocioA,
   slug: datos.slugs.a,
+  eliminarDespuesDe: null,
 };
 const contextoStaffA: ContextoNegocio = {
   miembroId: ids.miembros.staffA,
@@ -110,6 +111,7 @@ const contextoStaffA: ContextoNegocio = {
   negocioId: ids.negocios.a,
   nombreNegocio: datos.nombreNegocioA,
   slug: datos.slugs.a,
+  eliminarDespuesDe: null,
 };
 const contextoOwnerB: ContextoNegocio = {
   miembroId: ids.miembros.ownerB,
@@ -118,6 +120,7 @@ const contextoOwnerB: ContextoNegocio = {
   negocioId: ids.negocios.b,
   nombreNegocio: datos.nombreNegocioB,
   slug: datos.slugs.b,
+  eliminarDespuesDe: null,
 };
 
 const contextoRepoOwnerA: ContextoClientes = {

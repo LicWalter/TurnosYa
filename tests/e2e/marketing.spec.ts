@@ -92,6 +92,7 @@ test("una cuenta nueva ve la guía y el paso de compartir cuando ya es reservabl
   await expect(page).toHaveURL(/\/onboarding$/);
   await page.getByLabel("Nombre del negocio").fill(`Estudio Nuevo ${sufijo}`);
   await page.getByLabel("Enlace de tu negocio").fill(`nuevo-e2e-${sufijo}`);
+  await page.getByLabel(/Acepto los/).check();
   await page
     .getByRole("button", { name: "Crear negocio y entrar al panel" })
     .click();

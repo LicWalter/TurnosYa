@@ -84,6 +84,7 @@ const contextoNegocioOwnerA: ContextoNegocio = {
   negocioId: ids.negocios.a,
   nombreNegocio: "Negocio A",
   slug: `agenda-a-${runId}`,
+  eliminarDespuesDe: null,
 };
 const contextoNegocioStaffA: ContextoNegocio = {
   miembroId: ids.miembros.staffA,
@@ -92,6 +93,7 @@ const contextoNegocioStaffA: ContextoNegocio = {
   negocioId: ids.negocios.a,
   nombreNegocio: "Negocio A",
   slug: `agenda-a-${runId}`,
+  eliminarDespuesDe: null,
 };
 const contextoNegocioOwnerB: ContextoNegocio = {
   miembroId: ids.miembros.ownerB,
@@ -100,6 +102,7 @@ const contextoNegocioOwnerB: ContextoNegocio = {
   negocioId: ids.negocios.b,
   nombreNegocio: "Negocio B",
   slug: `agenda-b-${runId}`,
+  eliminarDespuesDe: null,
 };
 
 let sqlMigracion: Sql | undefined;

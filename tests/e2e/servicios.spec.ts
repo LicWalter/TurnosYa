@@ -39,6 +39,7 @@ test.describe("servicios del negocio", () => {
 
     await page.getByLabel("Nombre del negocio").fill(datos.nombreNegocio);
     await page.getByLabel("Enlace de tu negocio").fill(datos.slug);
+    await page.getByLabel(/Acepto los/).check();
     await page
       .getByRole("button", { name: "Crear negocio y entrar al panel" })
       .click();

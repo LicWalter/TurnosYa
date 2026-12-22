@@ -29,6 +29,7 @@ export default defineConfig({
     baseURL: urlBase,
     viewport: { width: 360, height: 800 },
     locale: "es-CO",
+    actionTimeout: 45_000,
     trace: "on-first-retry",
     screenshot: "only-on-failure",
   },

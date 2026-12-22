@@ -94,6 +94,7 @@ test.describe("autenticación, onboarding y panel protegido", () => {
       /^peluqueria-duena-[a-z0-9]+$/,
     );
     await page.getByLabel("Enlace de tu negocio").fill(datos.slug);
+    await page.getByLabel(/Acepto los/).check();
 
     await page
       .getByRole("button", { name: "Crear negocio y entrar al panel" })

@@ -71,6 +71,7 @@ test.describe("equipo, invitaciones y acceso como staff", () => {
     await expect(page).toHaveURL(/\/onboarding$/);
     await page.getByLabel("Nombre del negocio").fill(duena.nombreNegocio);
     await page.getByLabel("Enlace de tu negocio").fill(duena.slug);
+    await page.getByLabel(/Acepto los/).check();
     await page
       .getByRole("button", { name: "Crear negocio y entrar al panel" })
       .click();
