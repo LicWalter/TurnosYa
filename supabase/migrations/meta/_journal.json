@@ -148,6 +148,13 @@
       "when": 1798099200000,
       "tag": "0020_gestion_cita",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798185600000,
+      "tag": "0021_plan_efectivo",
+      "breakpoints": true
     }
   ]
 }

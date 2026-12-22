@@ -8,6 +8,8 @@ export interface NegocioPublico {
   slug: string;
   zonaHoraria: string;
   moneda: string;
+  /** Solo llega con plan Pro vigente. */
+  colorMarca: string | null;
 }
 
 export interface ServicioPublico {

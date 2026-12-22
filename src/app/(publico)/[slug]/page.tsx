@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
+import { textoSobreColor } from "@/features/negocio/marca";
 import {
   esSlugPublicoValido,
   obtenerNegocioPublico,
@@ -74,6 +75,14 @@ export default async function PaginaNegocio({ params }: PaginaNegocioProps) {
         <div className="mt-4">
           <Link
             href={`/${slug}/reservar`}
+            style={
+              negocio.colorMarca
+                ? {
+                    backgroundColor: negocio.colorMarca,
+                    color: textoSobreColor(negocio.colorMarca),
+                  }
+                : undefined
+            }
             className={cn(
               buttonVariants({ variant: "default", size: "lg" }),
               "w-full",

@@ -13,6 +13,18 @@
 export const PLANES_MVP = ["gratis", "basico", "pro"] as const;
 export type Plan = (typeof PLANES_MVP)[number];
 
+export const ESTADOS_SUSCRIPCION = [
+  "prueba",
+  "activa",
+  "gracia",
+  "vencida",
+  "cancelada",
+] as const;
+export type EstadoSuscripcion = (typeof ESTADOS_SUSCRIPCION)[number];
+
+/** Días en que un plan pago sigue vigente después de vencer su periodo. */
+export const DIAS_GRACIA = 5;
+
 export const CANALES_RECORDATORIO_MVP = ["correo", "whatsapp"] as const;
 export type CanalRecordatorio = (typeof CANALES_RECORDATORIO_MVP)[number];
 

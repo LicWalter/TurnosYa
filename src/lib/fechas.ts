@@ -240,6 +240,18 @@ export function diferenciaDiasFechaLocal(
   return Math.round((finMs - inicioMs) / MS_POR_DIA);
 }
 
+/** Mes calendario de Colombia que contiene el instante: `[inicio, fin)` en UTC. */
+export function rangoMesBogota(fecha: Date): { inicio: Date; fin: Date } {
+  const local = new Date(fecha.getTime() + OFFSET_BOGOTA_MINUTOS * 60_000);
+  const anio = local.getUTCFullYear();
+  const mes = local.getUTCMonth();
+  const desfase = -OFFSET_BOGOTA_MINUTOS * 60_000;
+  return {
+    inicio: new Date(Date.UTC(anio, mes, 1) + desfase),
+    fin: new Date(Date.UTC(anio, mes + 1, 1) + desfase),
+  };
+}
+
 /** Convierte `HH:MM` a minutos desde la medianoche local, o `null`. */
 export function horaLocalAMinutos(hora: string): number | null {
   if (!esHoraLocalValida(hora)) {

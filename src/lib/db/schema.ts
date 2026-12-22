@@ -69,6 +69,10 @@ export const businesses = pgTable(
     check("businesses_slot_interval_min_check", sql`${t.slotIntervalMin} > 0`),
     check("businesses_min_advance_min_check", sql`${t.minAdvanceMin} >= 0`),
     check("businesses_max_advance_days_check", sql`${t.maxAdvanceDays} > 0`),
+    check(
+      "businesses_color_marca_check",
+      sql`${t.colorMarca} IS NULL OR ${t.colorMarca} ~ '^#[0-9a-f]{6}$'`,
+    ),
   ],
 );
 
