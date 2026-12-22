@@ -17,6 +17,7 @@ Idioma por defecto: `es_CO` (`WHATSAPP_IDIOMA_PLANTILLA`). Debe ser exactamente 
 3. `{{3}}` servicio
 4. `{{4}}` profesional
 5. `{{5}}` fecha y hora, por ejemplo `01/04/2030, 10:00 (hora de Colombia)`
+6. `{{6}}` enlace para cancelar o cambiar la hora
 
 ## Botones de respuesta rápida (en este orden)
 
@@ -27,9 +28,9 @@ El token es opaco, de 64 caracteres hexadecimales y distinto en cada envío.
 
 ## Texto sugerido
 
-- **Confirmación:** Hola {{1}}, tu cita en {{2}} quedó confirmada. Servicio: {{3}}. Profesional: {{4}}. Fecha: {{5}}. Usa los botones si necesitas responder.
-- **24 horas:** Hola {{1}}, te recordamos tu cita de mañana en {{2}}. Servicio: {{3}}. Profesional: {{4}}. Fecha: {{5}}. ¿Nos confirmas tu asistencia?
-- **2 horas:** Hola {{1}}, tu cita en {{2}} es en unas 2 horas. Servicio: {{3}}. Profesional: {{4}}. Fecha: {{5}}. Si no puedes asistir, cancela con el botón.
+- **Confirmación:** Hola {{1}}, tu cita en {{2}} quedó confirmada. Servicio: {{3}}. Profesional: {{4}}. Fecha: {{5}}. Para cancelar o cambiar la hora: {{6}}. Gracias.
+- **24 horas:** Hola {{1}}, te recordamos tu cita de mañana en {{2}}. Servicio: {{3}}. Profesional: {{4}}. Fecha: {{5}}. ¿Nos confirmas tu asistencia? Para cambiar la hora: {{6}}. Gracias.
+- **2 horas:** Hola {{1}}, tu cita en {{2}} es en unas 2 horas. Servicio: {{3}}. Profesional: {{4}}. Fecha: {{5}}. Si no puedes asistir: {{6}}. Gracias.
 
 ## Límites
 

@@ -366,6 +366,14 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 - **Cómo verificar:** E2E con enlace de modo prueba: cancelar libera el horario, anula recordatorios y avisa al dueño; reprogramar ocupa el nuevo horario, libera el anterior y recalcula recordatorios; no se puede reprogramar al pasado, a un hueco ocupado ni a un profesional no habilitado; conflicto concurrente se rechaza sin dejar datos a medias; token inválido, revocado o vencido no permite acciones; una cita atendida no se cancela; no se puede usar el token de un negocio en otro.
 - **Qué queda fuera:** lista de espera, sincronización con Google Calendar y reprogramación automática por el negocio.
 
+#### Verificación de la Fase 15 - 22 de diciembre de 2026
+
+- [x] Migración `0020_gestion_cita.sql` aplicada a `turnoya-dev`, ensayada antes en una transacción revertida.
+- [x] `tests/unit/gestion.test.ts` (5) y `tests/integration/gestion.test.ts` (10): cancelar, reprogramar, recálculo de avisos, destinos inválidos, dos citas que compiten por un hueco, tokens inválidos o de otro negocio, límite de intentos, correo al dueño y RLS. `tests/e2e/gestion-cita.spec.ts`: enlace, cambio de hora, cancelación y avisos en la agenda.
+- [x] `npm run lint`, `npm run typecheck` y `npm run test` (149/149) en verde. Integración y E2E pasan por completo entre la corrida general y la repetición de lo que agotó el tiempo.
+- [x] Se ampliaron los tiempos límite de integración (90 s) y E2E (30 s por espera): la base remota tardaba 350-390 ms por consulta y varias pruebas correctas no cabían en los límites anteriores. No se cambió ninguna aserción existente.
+- [ ] Pendiente externo: envío real de los correos, igual que en la Fase 13. Diseño en `docs/FASE-15-DISEÑO.md`.
+
 ### Fase 16 — PWA instalable y agenda sin conexión
 
 - **Objetivo:** instalar la app en el celular, cargar el shell con mala conexión y consultar la agenda del día ya cargada.
