@@ -382,6 +382,11 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 - **Cómo verificar:** build de producción con service worker activo; Lighthouse móvil reconoce la app como instalable; con red desactivada tras una visita, el shell carga y el dueño ve la agenda de hoy en modo solo lectura con indicador offline; al cerrar sesión se borra la caché de agenda; un segundo usuario en el mismo dispositivo no ve datos del primero; no se cachean páginas privadas ni respuestas de API en caché compartida.
 - **Qué queda fuera:** push, sincronización en segundo plano y edición offline.
 
+#### Compatibilidad de Serwist - 22 de diciembre de 2026
+
+- Probado `@serwist/turbopack@9.6.0` en una copia aparte; no se instaló en el proyecto. Compila y responde con `next start`, pero con `cacheComponents` la ruta del service worker queda dinámica y su paquete de despliegue no incluye `sw.ts` ni `esbuild`, así que fallaría en Vercel.
+- Fase sin iniciar hasta decidir la alternativa.
+
 ### Fase 17 — Notificaciones push del dueño
 
 - **Objetivo:** el dueño recibe push por nueva reserva, cancelación y reprogramación, si dio permiso.
@@ -413,6 +418,13 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 - **Dependencias a instalar:** SDK oficial de la pasarela elegida solo si se decide usarlo; si la API es por HTTP, sin dependencia npm. **Antes de empezar:** elegir Wompi o Mercado Pago y verificar suscripción recurrente en COP, prueba gratuita, firma de webhook, cancelación y tarifas vigentes. Stripe y otros países quedan fuera.
 - **Cómo verificar:** sandbox: iniciar prueba, pagar Básico/Pro, renovación, pago fallido → 5 días de gracia → degradación a Gratis, cancelación al final del periodo; webhook con firma inválida devuelve error; evento repetido no duplica cobro ni cambio de estado; estados de suscripción y límites reflejan el pago; ningún secreto de pasarela llega al cliente.
 - **Qué queda fuera:** otros países/monedas, Stripe, facturación electrónica/DIAN, planes anuales y cupones.
+
+#### Verificación de la Fase 19 - 22 de diciembre de 2026
+
+- [x] Pasarela elegida: Wompi. Migración `0023_pagos.sql` ensayada con ROLLBACK y aplicada a `turnoya-dev`.
+- [x] `tests/integration/pagos.test.ts` 12/12 con Wompi simulado: prueba, renovación, gracia, cancelación, cron simultáneo, respuesta perdida, eventos repetidos y aislamiento.
+- [x] `tests/unit/pagos.test.ts` 9/9 y `tests/e2e/pagos.spec.ts` 1/1.
+- [ ] Pendiente: repetir en el sandbox real de Wompi (requiere cuenta de comercio) y confirmar tarifas y precios. Diseño en `docs/FASE-19-DISEÑO.md`.
 
 ### Fase 20 — Reportes
 
