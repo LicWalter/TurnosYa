@@ -490,6 +490,12 @@ Cada fase está pensada para completarse y verificarse en una sesión de trabajo
 - **Cómo verificar:** CI verde en un pull request; errores de servidor y cliente visibles en Sentry con PII scrubbed; eventos de producto solo con consentimiento; E2E completo contra staging (registro → configuración → reserva pública → agenda → recordatorio simulado → cancelación); smoke test en producción; backups de Supabase activos; alertas de fallos de cron/webhooks; checklist de beta con 5-10 negocios reales.
 - **Qué queda fuera:** funcionalidades posteriores al lanzamiento (lista de espera, paquetes/bonos, reseñas, Google Calendar, anticipos, multi-sede).
 
+#### Avance de la Fase 23 - 22 de diciembre de 2026
+
+- Hecho: CI, guía de despliegue, Sentry y PostHog. Sentry se probó contra un receptor local con la base caída: llegaron los fallos de servidor y navegador y el latido del cron, sin datos personales.
+- Unitarias 193/193, E2E completo 19/19, `test:pwa` 4/4, integración afectada 76/76 y build correcto.
+- Falta: CI en GitHub, cuentas reales, producción, prueba en teléfonos y beta. La fase sigue abierta.
+
 ## 6. Orden y dependencias
 
 - **Cadena crítica:** Fase 0 → 1 → 2 → 3 → 4 → 5/6/7 → 8 → 9 → 10 → 11 → 13 → 14 → 15.

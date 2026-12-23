@@ -30,6 +30,8 @@ Variables de `.env.example`, con estas diferencias:
 | `INVITACIONES_MODO_PRUEBA`, `CORREOS_MODO_PRUEBA`, `WHATSAPP_MODO_PRUEBA`, `PAGOS_MODO_PRUEBA`, `PUSH_MODO_PRUEBA` | Vacías                            |
 | `CRON_SECRET`                                                                                                      | Aleatoria, de 32 caracteres o más |
 
+Sentry: crear el proyecto y poner `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` y `SENTRY_PROJECT`. PostHog: `POSTHOG_KEY` y, si el proyecto está en Europa, `POSTHOG_HOST`. En ambos, activar la opción de no guardar direcciones IP (ver `docs/FASE-23-DISEÑO.md`).
+
 Para los avisos push, crear claves propias de producción con `npx web-push generate-vapid-keys`.
 
 En Supabase Auth, la URL del sitio y las de retorno (`/auth/callback`, `/auth/confirm`) deben usar el dominio público.
@@ -42,6 +44,7 @@ En Supabase Auth, la URL del sitio y las de retorno (`/auth/callback`, `/auth/co
 - [ ] Cancelar desde el enlace y ver el aviso.
 - [ ] Instalar la app en un Android y un iPhone, activar los avisos y recibir el de una reserva.
 - [ ] `select status, return_message, start_time from cron.job_run_details order by start_time desc limit 10;` sin fallos, y `select status_code from net._http_response order by created desc limit 10;` con `200`.
+- [ ] En Sentry, el monitor `turnoya-recordatorios` recibe un latido cada 5 minutos y tiene alerta por correo.
 - [ ] Lighthouse móvil sobre el dominio público.
 
 ## 5. Beta
