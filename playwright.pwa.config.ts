@@ -32,6 +32,9 @@ export default defineConfig({
       VAPID_PUBLIC_KEY: vapid.publicKey,
       VAPID_PRIVATE_KEY: vapid.privateKey,
       VAPID_SUBJECT: "mailto:pruebas@turnoya.co",
+      // Dominio inexistente: la prueba intercepta las peticiones.
+      POSTHOG_KEY: "phc_prueba",
+      POSTHOG_HOST: "https://posthog.test",
     },
   },
 });
