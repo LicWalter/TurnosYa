@@ -1,0 +1,181 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797707598524,
+      "tag": "0000_extensiones_turnoya",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797707608885,
+      "tag": "0001_tablas_base",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797707647774,
+      "tag": "0002_roles_y_privilegios",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797707653667,
+      "tag": "0003_auxiliares_y_restricciones",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797707659442,
+      "tag": "0004_rls_politicas",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797710369830,
+      "tag": "0005_dominio_negocio",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797710393431,
+      "tag": "0006_reglas_dominio",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797712042925,
+      "tag": "0007_crear_negocio_inicial",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797713274245,
+      "tag": "0008_bloqueo_alta_negocio",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797717162646,
+      "tag": "0009_cheerful_saracen",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797717600000,
+      "tag": "0010_equipo_invitaciones",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797721200000,
+      "tag": "0011_equipo_bloqueos_y_limite",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797747542041,
+      "tag": "0012_publico_lectura",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797747870294,
+      "tag": "0013_publico_permisos",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797749065658,
+      "tag": "0014_rate_limits",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797749076220,
+      "tag": "0015_reserva_publica",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797873666172,
+      "tag": "0016_agenda_realtime",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797874424826,
+      "tag": "0017_appointments_replica_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797926400000,
+      "tag": "0018_recordatorios",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798012800000,
+      "tag": "0019_whatsapp",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798099200000,
+      "tag": "0020_gestion_cita",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798185600000,
+      "tag": "0021_plan_efectivo",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798185660000,
+      "tag": "0022_datos_personales",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798185720000,
+      "tag": "0023_pagos",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798185780000,
+      "tag": "0024_push",
+      "breakpoints": true
+    }
+  ]
+}
