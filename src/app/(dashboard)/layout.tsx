@@ -5,6 +5,8 @@ import { CargandoPanel } from "@/components/layout/EstadosCarga";
 import { Header } from "@/components/layout/Header";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { RegistroServiceWorker } from "@/components/pwa/RegistroServiceWorker";
+import { Analitica } from "@/features/analitica/components/Analitica";
+import { obtenerConfigAnalitica } from "@/features/analitica/config";
 import { requerirContextoNegocio } from "@/features/negocio/queries";
 
 // Solo el panel es instalable; la página pública de cada negocio no.
@@ -16,7 +18,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: "#f5faf7" };
 
 async function PanelAutenticado({ children }: { children: ReactNode }) {
-  const { contexto } = await requerirContextoNegocio();
+  const { usuario, contexto } = await requerirContextoNegocio();
+  const analitica =
+    contexto.rol === "owner" ? obtenerConfigAnalitica(usuario.id) : null;
 
   return (
     <div className="min-h-dvh bg-muted/30 lg:flex">
@@ -37,6 +41,7 @@ async function PanelAutenticado({ children }: { children: ReactNode }) {
           id="contenido-principal"
           className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-5 sm:px-6 lg:pb-10"
         >
+          {analitica ? <Analitica {...analitica} /> : null}
           {children}
         </main>
       </div>

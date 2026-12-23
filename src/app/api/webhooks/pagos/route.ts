@@ -1,3 +1,4 @@
+import { registrarFallo } from "@/lib/observabilidad/servidor";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { registrarEventoPago } from "@/features/suscripcion/pagos/servicio";
@@ -51,7 +52,8 @@ export async function POST(request: NextRequest): Promise<Response> {
     }
     const resultado = await registrarEventoPago(evento.event, transaccion);
     return responder({ ok: true, resultado });
-  } catch {
+  } catch (error) {
+    registrarFallo("webhook_pagos", error);
     return responder({ ok: false, error: "error_interno" }, 500);
   }
 }

@@ -1,3 +1,4 @@
+import { registrarFallo } from "@/lib/observabilidad/servidor";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Plan } from "@/config/planes";
@@ -202,7 +203,8 @@ export async function procesarCobros(
       if (resultado === "aprobado") resumen.aprobados += 1;
       else if (resultado === "rechazado") resumen.rechazados += 1;
       else resumen.pendientes += 1;
-    } catch {
+    } catch (error) {
+      registrarFallo("cobro", error);
       resumen.errores += 1;
     }
   }

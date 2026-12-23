@@ -1,3 +1,7 @@
+import {
+  registrarFallo,
+  registrarLatidoCron,
+} from "@/lib/observabilidad/servidor";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { procesarNotificacionesDueno } from "@/features/notificaciones/procesar";
@@ -50,13 +54,29 @@ export async function POST(request: NextRequest): Promise<Response> {
     const resumen = await procesarRecordatoriosPendientes();
     const notificaciones = await procesarNotificacionesDueno();
     // Un fallo aquí no debe repetir ni ocultar los avisos ya enviados.
-    const push = await procesarPush().catch(() => "error" as const);
-    const pagos = await procesarCobros().catch(() => "error" as const);
+    const push = await procesarPush().catch((error: unknown) => {
+      registrarFallo("cron_push", error);
+      return "error" as const;
+    });
+    const pagos = await procesarCobros().catch((error: unknown) => {
+      registrarFallo("cron_pagos", error);
+      return "error" as const;
+    });
+    if (
+      resumen.errores + resumen.fallidos > 0 ||
+      notificaciones.errores + notificaciones.fallidas > 0 ||
+      (push !== "error" && push.errores + push.fallidas > 0)
+    ) {
+      registrarFallo("cron_avisos_fallidos");
+    }
+    registrarLatidoCron(push !== "error" && pagos !== "error");
     return Response.json(
       { ok: true, ...resumen, notificaciones, push, pagos },
       { status: 200, headers: CABECERAS },
     );
-  } catch {
+  } catch (error) {
+    registrarFallo("cron", error);
+    registrarLatidoCron(false);
     return respuestaError("error_interno", 500);
   }
 }

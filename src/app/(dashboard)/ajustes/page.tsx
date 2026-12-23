@@ -9,6 +9,8 @@ import {
   contarCitasFuturas,
   requerirContextoNegocio,
 } from "@/features/negocio/queries";
+import { PermisoAnalitica } from "@/features/analitica/components/PermisoAnalitica";
+import { obtenerConfigAnalitica } from "@/features/analitica/config";
 import { AvisosPush } from "@/features/notificaciones/components/AvisosPush";
 import { obtenerDerechos } from "@/features/suscripcion/derechos";
 import { businesses } from "@/lib/db/schema";
@@ -74,6 +76,9 @@ async function ContenidoAjustes() {
             Términos de uso
           </Link>
         </div>
+        {obtenerConfigAnalitica(usuario.id) ? (
+          <PermisoAnalitica usuarioId={usuario.id} />
+        ) : null}
         <EliminarNegocio slug={contexto.slug} citasFuturas={citasFuturas} />
       </section>
     </div>

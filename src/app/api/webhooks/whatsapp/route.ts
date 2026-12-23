@@ -1,3 +1,4 @@
+import { registrarFallo } from "@/lib/observabilidad/servidor";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import {
@@ -190,7 +191,8 @@ export async function POST(request: NextRequest): Promise<Response> {
         ignorados += 1;
       }
     }
-  } catch {
+  } catch (error) {
+    registrarFallo("webhook_whatsapp", error);
     return respuestaError("error_interno", 500);
   }
 

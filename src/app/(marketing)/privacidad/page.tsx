@@ -64,8 +64,10 @@ export default function PrivacidadPage() {
         Resend (correo), Meta (WhatsApp) y Wompi (pagos de los negocios; TurnoYa
         no recibe el número de la tarjeta). Si el dueño activa los avisos, los
         entrega cifrados el servicio de su navegador (Google, Apple, Mozilla o
-        Microsoft), sin datos del cliente. Pueden procesar datos fuera de
-        Colombia.
+        Microsoft), sin datos del cliente. Sentry recibe los fallos de la
+        aplicación sin datos personales. Si el dueño lo acepta, PostHog cuenta
+        qué secciones del panel usa, sin su nombre. Pueden procesar datos fuera
+        de Colombia.
       </p>
 
       <h2>Tus derechos</h2>

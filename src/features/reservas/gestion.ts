@@ -1,3 +1,4 @@
+import { registrarFallo } from "@/lib/observabilidad/servidor";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { conAnonimo } from "@/lib/db/tenant";
@@ -166,7 +167,8 @@ export async function gestionarCita(
           respuesta.reintentarEnSegundos,
         )
       : errorGestion("error_interno");
-  } catch {
+  } catch (error) {
+    registrarFallo("gestion_cita", error);
     // Sin detalles internos ni tokens en la respuesta pública.
     return errorGestion("error_interno");
   }

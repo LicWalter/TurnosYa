@@ -1,3 +1,4 @@
+import { registrarFallo } from "@/lib/observabilidad/servidor";
 import { sql } from "drizzle-orm";
 import { conAnonimo } from "@/lib/db/tenant";
 import { normalizarTelefonoColombiano } from "@/lib/telefono";
@@ -210,7 +211,8 @@ export async function crearReservaPublica(
     }
 
     return errorReserva("error_interno");
-  } catch {
+  } catch (error) {
+    registrarFallo("reserva_publica", error);
     // No se registran datos del cliente ni tokens. El detalle interno queda
     // fuera de la respuesta pública.
     return errorReserva("error_interno");

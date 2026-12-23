@@ -1,3 +1,4 @@
+import { registrarFallo } from "@/lib/observabilidad/servidor";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { obtenerUsuarioActual } from "@/features/auth/queries";
@@ -64,7 +65,8 @@ export async function POST(request: NextRequest): Promise<Response> {
       },
       crearAdaptadorPagos(config),
     );
-  } catch {
+  } catch (error) {
+    registrarFallo("pago_tarjeta", error);
     resultado = "error";
   }
   return volver(`/ajustes/plan?pago=${resultado}`);
